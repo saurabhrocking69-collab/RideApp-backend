@@ -1721,33 +1721,9 @@ router.get('/wallet-credits', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// POST /api/admin/reset-test-money — ONE-TIME: zero all test-mode balances before live launch
-router.post('/reset-test-money', async (req, res) => {
-  // Run each reset independently (no transaction) so a missing column in one table
-  // doesn't abort and roll back everything else via PostgreSQL transaction abort state.
-  const q = (sql) => db.query(sql).then(r => r.rowCount).catch(() => 0);
-  try {
-    const results = {};
-    results.customer_wallets    = await q('UPDATE customer_wallet SET balance = 0, updated_at = NOW()');
-    results.transactions        = await q('DELETE FROM transactions');
-    results.driver_wallets      = await q('UPDATE driver_wallet SET balance = 0, total_earned = 0, updated_at = NOW()');
-    results.driver_commission   = await q('UPDATE driver_wallet SET pending_commission = 0 WHERE pending_commission IS NOT NULL');
-    results.bonus_wallets       = await q('UPDATE bonus_wallet SET balance = 0, total_earned = 0, total_redeemed = 0, updated_at = NOW()');
-    results.bonus_ledger        = await q('DELETE FROM bonus_ledger');
-    results.cashback_events     = await q('DELETE FROM cashback_events');
-    results.loyalty_points      = await q('UPDATE customer_loyalty SET total_points = 0, updated_at = NOW()');
-    results.referral_rewards    = await q('DELETE FROM referral_rewards');
-    results.razorpay_topups     = await q('DELETE FROM razorpay_topups');
-    results.commission_payments = await q('DELETE FROM driver_commission_payments');
-    results.scratch_cards       = await q('DELETE FROM scratch_cards');
-    results.driver_debts        = await q(`UPDATE driver_commissions SET status = 'settled' WHERE status != 'settled'`);
-    console.log('🔄 Admin reset-test-money executed:', results);
-    res.json({ success: true, message: 'All test money reset to zero. Ready for live launch!', results });
-  } catch (err) {
-    console.error('reset-test-money error:', err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
+/* reset-test-money (sabhi wallet / transaction / referral zero karne wala) yahan se HATA diya gaya hai.
+   Dukaan ab asli (live) Razorpay par chal rahi hai - ek galat click ya leak hua admin token sabhi asli grahakon aur
+   drivers ka paisa mita sakta tha. Test paisa saaf karna ho to ek-baar-ka script DB se seedha chalaayein. */
 
 // ── Cancellation Fee Settings ────────────────────────────────────────────────
 
