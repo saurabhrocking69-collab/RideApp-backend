@@ -17,6 +17,43 @@ const userAuth = require('../middleware/userAuth');
 const uploadGuard = require('../middleware/uploadGuard');
 const ownPhone = require('../middleware/ownPhone');
 
+/* ── Play review ka driver khaata (Sppero Buddy) ─────────────────────────────
+   Rider app ke liye REVIEW_PHONE + REVIEW_OTP pehle se hai (routes/auth.js). Driver app bhi wahi
+   send-otp / verify-otp chalata hai, to OTP wala hissa already chalta hai - par uske baad
+   /api/driver/login is number ka APPROVED driver record dhoondhta hai, aur wo tha hi nahi: reviewer
+   "This number is not registered" par atak jaata. Ye function startup par wo record bana deta hai.
+
+   - Wahi khaata jo rider app me hai (users.role 'passenger' hi rehta hai - rider login na toote).
+   - verification_status 'approved', bike, "Play Reviewer"; kabhi ONLINE nahi (neeche toggle-online
+     me band) - to koi asli ride/parcel/booking is tak nahi pahunchti.
+   - Idempotent: record ho to chhua nahi jaata (sirf is_online=false pakka kiya jaata hai).
+   - Dono env (REVIEW_PHONE, REVIEW_OTP >= 4) na hon to kuchh nahi banta - wahi niyam jo auth.js me. */
+function isReviewDriverPhone(phone) {
+  const rp = String(process.env.REVIEW_PHONE || '').trim();
+  const ro = String(process.env.REVIEW_OTP || '').trim();
+  return !!(rp && ro.length >= 4 && String(phone || '').trim() === rp);
+}
+async function ensureReviewDriver() {
+  const phone = String(process.env.REVIEW_PHONE || '').trim();
+  if (!isReviewDriverPhone(phone)) return;
+  try {
+    let u = await db.query('SELECT id FROM users WHERE phone = $1', [phone]);
+    if (!u.rows.length) {
+      u = await db.query("INSERT INTO users (name, phone, role) VALUES ('Play Reviewer', $1, 'passenger') RETURNING id", [phone]);
+    }
+    const id = u.rows[0].id;
+    await db.query(
+      `INSERT INTO drivers (id, vehicle_type, vehicle_brand, vehicle_model, vehicle_no, dl_name, verification_status, is_online, rating)
+       VALUES ($1, 'bike', 'Demo', 'Review bike', 'REVIEW 0001', 'Play Reviewer', 'approved', false, 5.0)
+       ON CONFLICT (id) DO NOTHING`, [id]);
+    await db.query('INSERT INTO driver_wallet (driver_id) VALUES ($1) ON CONFLICT (driver_id) DO NOTHING', [id]);
+    await db.query('UPDATE drivers SET is_online = false WHERE id = $1', [id]);
+    console.log('[review] Play review driver khaata taiyaar (offline, approved)');
+  } catch (e) {
+    console.error('[review] driver khaata nahi ban paaya:', e.message);
+  }
+}
+
 // POST /api/driver/upload
 /* Ye doosra darwaza hai usi kamre ka - server.js wala /api/upload aur ye,
    dono Cloudinary par chadhate hain aur dono khule pade the. Ek par pehra
@@ -108,6 +145,15 @@ router.post('/login', async (req, res) => {
 router.post('/toggle-online', userAuth, ownPhone(), async (req, res) => {
   const { phone, is_online } = req.body;
   try {
+    /* Play review ka driver (REVIEW_PHONE) KABHI online nahi hota - DB me.
+       Reviewer ko app normal dikhe ("Online") isliye jawab success, par is_online false hi rehta hai.
+       Wajah: matching, parcel, hourly, nearby - sab `d.is_online = true` se driver chunte hain (12 jagah).
+       Har query me apvaad likhne ke bajaye ye ek darwaza band: online hi nahi to kisi asli grahak ki
+       ride, parcel ya booking is nakli driver tak pahunch hi nahi sakti. */
+    if (isReviewDriverPhone(phone)) {
+      await db.query(`UPDATE drivers SET is_online = false WHERE id = (SELECT id FROM users WHERE phone = $1)`, [phone]);
+      return res.json({ success: true });
+    }
     await db.query(`UPDATE drivers SET is_online = $1 WHERE id = (SELECT id FROM users WHERE phone = $2)`, [is_online, phone]);
     res.json({ success: true });
   } catch (err) { console.error('[drivers]', err.message); res.status(500).json({ error: 'Something went wrong — please try again' }); }
@@ -838,3 +884,5 @@ router.get('/earnings-analytics/:phone', userAuth, ownPhone(), async (req, res) 
 });
 
 module.exports = router;
+module.exports.ensureReviewDriver = ensureReviewDriver;
+module.exports.isReviewDriverPhone = isReviewDriverPhone;

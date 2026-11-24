@@ -1781,7 +1781,9 @@ server.listen(process.env.PORT || 3000, '0.0.0.0', () => {
   healthCheck.start();
   // Run DB migrations only in PM2 worker 0 (or single-process mode) to avoid race
   if (!process.env.NODE_APP_INSTANCE || process.env.NODE_APP_INSTANCE === '0') {
-    require('./config/runMigrations').runMigrations().catch(() => {});
+    require('./config/runMigrations').runMigrations().catch(() => {})
+      // Play review ka driver khaata (Sppero Buddy) - migrations ke baad, taaki columns pakke hon
+      .then(() => require('./routes/drivers').ensureReviewDriver());
   }
 });
 
