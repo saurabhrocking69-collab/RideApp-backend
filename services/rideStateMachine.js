@@ -50,6 +50,64 @@ const PARCEL_FCM_MAP = {
   },
 };
 
+/* Personal copy for the customer's ride notifications (7 Dec 2026).
+
+   The fixed lines above ("Driver Found! Your driver is on the way — get your
+   OTP ready!") told the customer nothing they could act on from the lock
+   screen. These name the driver, the plate to look for, the PIN and the
+   drop. Details are read in a separate, guarded query: if anything about it
+   fails, the fixed copy above is sent instead — a notification must never be
+   lost, and the ride transition itself never depends on this. */
+const plateOf = (v) => String(v || '').toUpperCase().replace(/\s+/g, ' ').trim();
+const shortPlace = (p) => String(p || '').split(',')[0].trim();
+function personalCopy(status, d, isParcel) {
+  if (!d) return null;
+  const name  = String(d.driver_name || '').trim().split(/\s+/)[0] || '';
+  const plate = plateOf(d.vehicle_no);
+  const model = [d.vehicle_brand, d.vehicle_model].filter(Boolean).join(' ').trim();
+  const pin   = d.start_otp ? String(d.start_otp) : '';
+  const drop  = shortPlace(d.drop_location);
+  const fare  = d.fare != null && !isNaN(Number(d.fare)) ? Math.round(Number(d.fare)) : null;
+  const who   = name || (isParcel ? 'Your delivery partner' : 'Your Sppero Buddy');
+  const car   = [model, plate].filter(Boolean).join(' · ');
+  switch (status) {
+    case 'matched':
+      return [
+        isParcel ? `📦 ${who} is coming for your package` : `🚗 ${who} is on the way`,
+        [car, pin ? `PIN ${pin}` : ''].filter(Boolean).join(' · ') || (isParcel ? 'Keep your package ready.' : 'Head to your pickup point.'),
+      ];
+    case 'arrived':
+      return [
+        `📍 ${who} is at your pickup`,
+        [plate ? `Look for ${plate}` : '', pin ? `Share PIN ${pin} to start` : ''].filter(Boolean).join(' · ') || 'Your ride is waiting at the pickup point.',
+      ];
+    case 'started':
+      return [
+        isParcel ? '🚀 Package picked up' : '🚀 Trip started',
+        drop ? `On the way to ${drop} · Share your live trip from the app` : 'Share your live trip from the app.',
+      ];
+    case 'completed':
+      return [
+        isParcel ? `📦 Delivered${fare != null ? ` · ₹${fare}` : ''}` : `🏁 You've arrived${fare != null ? ` · ₹${fare}` : ''}`,
+        name ? `Tap to pay and rate ${name}.` : 'Tap to pay and rate your trip.',
+      ];
+    default:
+      return null;
+  }
+}
+async function loadCopyDetails(rideId) {
+  try {
+    const r = await db.query(
+      `SELECT r.start_otp, r.drop_location, r.fare, u.name AS driver_name,
+              d.vehicle_no, d.vehicle_brand, d.vehicle_model
+         FROM rides r
+         LEFT JOIN users   u ON r.driver_id = u.id
+         LEFT JOIN drivers d ON r.driver_id = d.id
+        WHERE r.id = $1`, [rideId]);
+    return r.rows[0] || null;
+  } catch (_e) { return null; }
+}
+
 /**
  * Transition a ride to a new status.
  *
@@ -124,8 +182,19 @@ async function transitionRide(rideId, newStatus, opts = {}) {
     const fcm = (current.is_parcel ? PARCEL_FCM_MAP : FCM_MAP)[newStatus];
     if (fcm) {
       if (fcm.customer && passengerPhone) {
-        const [title, body, type] = fcm.customer;
-        sendFCM(passengerPhone, title, body, { type, ride_id: String(rideId) }, { role: 'customer' }).catch(() => {});
+        const [fixedTitle, fixedBody, type] = fcm.customer;
+        (async () => {
+          let title = fixedTitle, body = fixedBody;
+          if (['matched', 'arrived', 'started', 'completed'].includes(newStatus)) {
+            const pc = personalCopy(newStatus, await loadCopyDetails(rideId), !!current.is_parcel);
+            if (pc) [title, body] = pc;
+          }
+          /* tag: one notification per ride, updated in place — "Driver found"
+             is replaced by "at your pickup", then "trip started", instead of
+             a growing stack of stale cards in the shade. */
+          await sendFCM(passengerPhone, title, body, { type, ride_id: String(rideId) },
+            { role: 'customer', tag: `ride_${rideId}`, color: '#D81B60' });
+        })().catch(() => {});
       }
       if (fcm.driver && driverPhone) {
         const [title, body, type, channelId = 'ride_requests'] = fcm.driver;

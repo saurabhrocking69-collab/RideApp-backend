@@ -38,6 +38,8 @@ async function sendFCM(phone, title, body, data = {}, options = {}) {
   const channelId = options.channelId || 'default';
   const role      = options.role || 'customer';
   const imageUrl  = options.imageUrl  || null;
+  const tag       = options.tag   || null;   // same tag → replaces the earlier notification
+  const color     = options.color || null;   // accent for the small icon / app name
   try {
     let token = options._token || null;
     if (!token) {
@@ -128,6 +130,8 @@ async function sendFCM(phone, title, body, data = {}, options = {}) {
           defaultVibrateTimings: false,
           notificationCount: 1,
           ...(imageUrl ? { imageUrl } : {}),
+          ...(tag ? { tag } : {}),
+          ...(color ? { color } : {}),
         },
       },
     });
