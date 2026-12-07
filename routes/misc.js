@@ -397,6 +397,18 @@ router.get('/rewards/dashboard', gUser, gOwn(), async (req, res) => {
    website uska button dikhati hi nahi. Ek dabta hua button jo kahin na le
    jaye, na hone se bura hai.
 */
+/* Support numbers for the apps. Empty values are left out, so an app only
+   shows a WhatsApp / call button when admin has filled a real number. */
+router.get('/support-contact', async (_req, res) => {
+  try {
+    const r = await db.query('SELECT key, value FROM support_contact');
+    const out = {};
+    r.rows.forEach(x => { const v = String(x.value || '').trim(); if (v) out[x.key] = v; });
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json(out);
+  } catch (_e) { res.json({}); }
+});
+
 router.get('/app-download', async (_req, res) => {
   try {
     const r = await db.query('SELECT key, value FROM download_settings');

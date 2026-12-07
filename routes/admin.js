@@ -5,7 +5,7 @@ const db = require('../config/db');
 const { sendFCM, sendToToken } = require('../config/firebase');
 const { HOURLY_FARES, INTERCITY_FARES, PARCEL_FARES, PARCEL_SIZE_SURCHARGE, setSurge, getSurge } = require('../services/pricing');
 const { refundToWallet, creditDriverWallet } = require('../services/advance');
-const { getIO } = require('../config/socket');
+const { getIO, emitToRoom } = require('../config/socket');
 
 // GET /api/admin/stats
 router.get('/stats', async (req, res) => {
@@ -287,6 +287,78 @@ router.post('/upload-image', async (req, res) => {
     console.error('[admin] poster upload:', e.message);
     res.status(500).json({ error: e.message });
   }
+});
+
+// ── Support contact (shown in both apps) ──
+const PHONE_KEYS = ['whatsapp', 'helpline'];
+router.get('/support-contact', async (_req, res) => {
+  try {
+    const r = await db.query('SELECT key, value, updated_at FROM support_contact ORDER BY key');
+    res.json({ settings: r.rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.put('/support-contact', async (req, res) => {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const clean = {};
+  for (const k of ['whatsapp', 'helpline', 'email', 'hours']) {
+    if (b[k] === undefined) continue;
+    let v = String(b[k] == null ? '' : b[k]).trim();
+    if (PHONE_KEYS.includes(k) && v) {
+      v = v.replace(/[^0-9+]/g, '');
+      const digits = v.replace(/\D/g, '');
+      // 10 digits = Indian mobile; store with 91 so wa.me and tel: both work.
+      if (digits.length === 10) v = '91' + digits;
+      else if (digits.length >= 11 && digits.length <= 13) v = digits;
+      else return res.status(400).json({ error: `${k}: sahi number daalein (10 digit mobile ya 91 ke saath)` });
+    }
+    if (k === 'email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return res.status(400).json({ error: 'email sahi nahi hai' });
+    clean[k] = v.slice(0, 120);
+  }
+  try {
+    for (const [k, v] of Object.entries(clean)) {
+      await db.query(`INSERT INTO support_contact (key, value, updated_at) VALUES ($1,$2,NOW())
+                       ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, [k, v]);
+    }
+    const r = await db.query('SELECT key, value, updated_at FROM support_contact ORDER BY key');
+    res.json({ success: true, settings: r.rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Rides locked by 5 wrong start OTPs ──
+router.get('/otp-locks', async (_req, res) => {
+  try {
+    const r = await db.query(`
+      SELECT r.id, r.status, r.pickup, r.drop_location, r.fare, r.otp_fail_count, r.otp_locked_at,
+             r.otp_unlock_requested_at, r.otp_unlock_reason, r.passenger_phone,
+             u.name AS driver_name, u.phone AS driver_phone
+        FROM rides r LEFT JOIN users u ON r.driver_id = u.id
+       WHERE r.otp_locked_at IS NOT NULL AND r.status NOT IN ('completed','cancelled')
+       ORDER BY r.otp_unlock_requested_at DESC NULLS LAST, r.otp_locked_at DESC
+       LIMIT 100`);
+    res.json({ rides: r.rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+/* Unlock: clears the lock and the counter. new_otp=true also issues a fresh
+   start OTP (use when the old one may have been seen or guessed); the rider
+   app shows the ride's current OTP, so the rider gets the new one there. */
+router.post('/otp-locks/:id/unlock', async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id) return res.status(400).json({ error: 'bad id' });
+  const fresh = !!(req.body && req.body.new_otp);
+  try {
+    const r = await db.query(`
+      UPDATE rides SET otp_locked_at = NULL, otp_fail_count = 0, otp_unlock_requested_at = NULL, otp_unlock_reason = NULL
+        ${fresh ? ", start_otp = LPAD((FLOOR(RANDOM()*10000))::int::text, 4, '0')" : ''}
+       WHERE id=$1 AND otp_locked_at IS NOT NULL
+       RETURNING id, passenger_phone, driver_id`, [id]);
+    if (!r.rows[0]) return res.status(404).json({ error: 'Locked ride nahi mili' });
+    const d = await db.query('SELECT phone FROM users WHERE id=$1', [r.rows[0].driver_id]).catch(() => ({ rows: [] }));
+    const dp = d.rows[0]?.phone;
+    if (dp) sendFCM(dp, '🔓 Ride unlocked', fresh ? 'Support unlocked your ride with a NEW OTP — ask the rider for it.' : 'Support unlocked your ride. Ask the rider for the OTP again.', { type: 'otp_unlocked', ride_id: String(id) }, { channelId: 'ride_requests', role: 'driver' }).catch(() => {});
+    if (fresh && r.rows[0].passenger_phone) sendFCM(r.rows[0].passenger_phone, '🔐 New ride OTP', 'Sppero support issued a new OTP for your ride. Open the app to see it, and share it only inside the vehicle.', { type: 'otp_changed', ride_id: String(id) }, { role: 'customer' }).catch(() => {});
+    emitToRoom('ride_' + id, 'otpLock', { rideId: id, locked: false, otp_changed: fresh });
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 router.get('/app-download', async (_req, res) => {

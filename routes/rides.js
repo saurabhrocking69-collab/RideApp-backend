@@ -678,25 +678,80 @@ router.post('/arrived', gUser, gOwn('driver_phone'), async (req, res) => {
 });
 
 // POST /api/rides/start
+const OTP_MAX_TRIES = 5;
+
 router.post('/start', gUser, gOwn('driver_phone'), async (req, res) => {
   const { ride_id, otp, driver_phone } = req.body;
   if (!driver_phone) return res.status(400).json({ success: false, message: 'driver_phone required' });
   try {
-    const check = await db.query(`SELECT r.start_otp, u.phone as dr_phone FROM rides r LEFT JOIN users u ON r.driver_id=u.id WHERE r.id=$1`, [ride_id]);
-    if (!check.rows[0]) return res.status(404).json({ success: false, message: 'Ride not found' });
-    if (check.rows[0]?.start_otp !== otp) return res.status(400).json({ success: false, message: 'Incorrect OTP!' });
-    if (check.rows[0].dr_phone && check.rows[0].dr_phone !== driver_phone)
+    const check = await db.query(
+      `SELECT r.start_otp, r.otp_fail_count, r.otp_locked_at, r.otp_unlock_requested_at, u.phone as dr_phone
+         FROM rides r LEFT JOIN users u ON r.driver_id=u.id WHERE r.id=$1`, [ride_id]);
+    const row = check.rows[0];
+    if (!row) return res.status(404).json({ success: false, message: 'Ride not found' });
+    // Ownership first, and a ride with no driver belongs to nobody. Before, the
+    // OTP was compared first (telling any caller whether a guess was right)
+    // and a ride with no driver_id skipped the ownership check entirely.
+    if (row.dr_phone !== driver_phone)
       return res.status(403).json({ success: false, message: 'This ride does not belong to you' });
+    if (row.otp_locked_at)
+      return res.status(423).json({ success: false, locked: true, unlock_requested: !!row.otp_unlock_requested_at,
+        message: 'OTP locked after 5 wrong tries. Request an unlock from Sppero support.' });
+
+    if (String(row.start_otp) !== String(otp || '')) {
+      const up = await db.query(
+        `UPDATE rides SET otp_fail_count = COALESCE(otp_fail_count,0) + 1,
+                otp_locked_at = CASE WHEN COALESCE(otp_fail_count,0) + 1 >= $2 THEN NOW() ELSE otp_locked_at END
+          WHERE id=$1 RETURNING otp_fail_count, otp_locked_at`, [ride_id, OTP_MAX_TRIES]);
+      const n = up.rows[0]?.otp_fail_count || OTP_MAX_TRIES;
+      if (up.rows[0]?.otp_locked_at) {
+        db.query(`SELECT passenger_phone FROM rides WHERE id=$1`, [ride_id]).then(r => {
+          const p = r.rows[0]?.passenger_phone;
+          if (p) sendFCM(p, '🔒 Ride OTP locked', 'Your driver entered a wrong OTP 5 times, so this ride is on hold for safety. Sppero support will check it. Never share your OTP until you are in the vehicle.', { type: 'otp_locked', ride_id: String(ride_id) }, { role: 'customer' }).catch(() => {});
+        }).catch(() => {});
+        emitToRoom('ride_' + ride_id, 'otpLock', { rideId: ride_id, locked: true });
+        const adminPhone = process.env.ADMIN_ALERT_PHONE;
+        if (adminPhone) sendFCM(adminPhone, '🔒 Ride OTP locked', `Ride ${ride_id}: 5 wrong start OTPs by ${driver_phone}. Review in admin → Support.`, { type: 'health_alert', ride_id: String(ride_id) }, {}).catch(() => {});
+        return res.status(423).json({ success: false, locked: true, unlock_requested: false,
+          message: 'Wrong OTP 5 times — this ride is locked. Request an unlock from Sppero support.' });
+      }
+      const left = Math.max(0, OTP_MAX_TRIES - n);
+      return res.status(400).json({ success: false, attempts_left: left,
+        message: `Incorrect OTP! ${left} ${left === 1 ? 'try' : 'tries'} left.` });
+    }
 
     await transitionRide(ride_id, 'started');
     // Record actual trip start time so /complete can calculate real time fare
-    db.query(`UPDATE rides SET trip_started_at = NOW() WHERE id = $1`, [ride_id]).catch(() => {});
+    db.query(`UPDATE rides SET trip_started_at = NOW(), otp_fail_count = 0 WHERE id = $1`, [ride_id]).catch(() => {});
     res.json({ success: true, message: 'Trip started!' });
   } catch (err) {
     if (err.message?.includes('Invalid transition') || err.message?.includes('Concurrent transition'))
       return res.status(409).json({ success: false, message: 'Trip cannot start yet — please confirm arrived first' });
     console.error('[rides] start:', err.message);
     res.status(500).json({ error: 'Something went wrong — please try again' });
+  }
+});
+
+/* Driver asks support to unlock a ride whose start OTP got locked. One open
+   request per lock; the admin sees it in Support → Locked rides. */
+router.post('/otp-unlock-request', gUser, gOwn('driver_phone'), async (req, res) => {
+  const { ride_id, driver_phone } = req.body;
+  const reason = String(req.body.reason || '').trim().slice(0, 300);
+  if (!ride_id || !driver_phone) return res.status(400).json({ success: false, message: 'ride_id and driver_phone required' });
+  try {
+    const r = await db.query(
+      `UPDATE rides r SET otp_unlock_requested_at = NOW(), otp_unlock_reason = $3
+         FROM users u
+        WHERE r.id=$1 AND r.driver_id=u.id AND u.phone=$2 AND r.otp_locked_at IS NOT NULL
+          AND r.status NOT IN ('completed','cancelled')
+        RETURNING r.id`, [ride_id, driver_phone, reason || null]);
+    if (!r.rows[0]) return res.status(404).json({ success: false, message: 'No locked ride found' });
+    const adminPhone = process.env.ADMIN_ALERT_PHONE;
+    if (adminPhone) sendFCM(adminPhone, '🔓 Unlock requested', `Ride ${ride_id}: driver asked to unlock the OTP. ${reason}`.trim(), { type: 'health_alert', ride_id: String(ride_id) }, {}).catch(() => {});
+    res.json({ success: true, message: 'Request sent. Sppero support will check and unlock it.' });
+  } catch (err) {
+    console.error('[rides] otp-unlock-request:', err.message);
+    res.status(500).json({ success: false, message: 'Something went wrong — please try again' });
   }
 });
 

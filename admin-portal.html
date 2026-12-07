@@ -1174,6 +1174,38 @@ input,select,textarea{outline:none}
       <div id="deletion-requests-container"><div class="loading">Loading...</div></div>
     </div>
 
+    <!-- Rides locked after 5 wrong start OTPs. The driver can ask for an
+         unlock from the app; the rider gets a notification when it locks. -->
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-title">🔒 OTP se lock hui rides
+        <button class="refresh-btn" onclick="loadOtpLocks()">⟳ Reload</button>
+      </div>
+      <div style="font-size:12px;color:#666;margin-bottom:10px">
+        Driver ne 5 baar galat start OTP daala to ride ruk jaati hai. Rider se baat karke pakka karein ki driver sahi jagah hai,
+        phir <b>Unlock</b> karein. Agar shak ho ki OTP kisi ne dekh/guess kar liya, <b>Naya OTP ke saath unlock</b> chunein —
+        rider ko app me naya OTP dikhega. Ride band karni ho to Rides tab se cancel karein.
+      </div>
+      <div id="otp-locks-container"><div class="loading">Loading...</div></div>
+    </div>
+
+    <!-- Support numbers shown inside both apps. Empty = button hidden. -->
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-title">📞 Support numbers (apps me dikhte hain)</div>
+      <div style="font-size:12px;color:#666;margin-bottom:10px">
+        Jo khaana khaali chhodenge uska button app me nahi dikhega. Number 10 digit (91 apne aap lag jaata hai). Badalne par app update ki zaroorat nahi.
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:10px">
+        <label style="font-size:12px;font-weight:700">WhatsApp number<br><input id="sc-whatsapp" placeholder="9876543210" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccc;margin-top:3px"></label>
+        <label style="font-size:12px;font-weight:700">Helpline (call) number<br><input id="sc-helpline" placeholder="9876543210" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccc;margin-top:3px"></label>
+        <label style="font-size:12px;font-weight:700">Support email<br><input id="sc-email" placeholder="support@sppero.com" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccc;margin-top:3px"></label>
+        <label style="font-size:12px;font-weight:700">Samay (jaise "9 AM – 9 PM")<br><input id="sc-hours" placeholder="khaali = nahi dikhega" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccc;margin-top:3px"></label>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+        <button class="refresh-btn" style="background:#2e7d32;color:#fff" onclick="saveSupportContact()">💾 Save</button>
+        <span id="sc-result" style="font-size:12px"></span>
+      </div>
+    </div>
+
     <div class="stats" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
       <div class="stat-card" style="cursor:default"><div class="stat-icon">📂</div><div class="stat-value" id="sup-val-open">—</div><div class="stat-label">Open</div></div>
       <div class="stat-card" style="cursor:default"><div class="stat-icon">🔄</div><div class="stat-value" id="sup-val-prog">—</div><div class="stat-label">In Progress</div></div>
@@ -1289,7 +1321,7 @@ function showSection(id,btn){
   if(id==='incidents'){loadIncidents();}
   if(id==='rewards'){loadRewardSettings();}
   if(id==='location'){loadLocationIntel();}
-  if(id==='support'){loadSupport();loadDeletionRequests();}
+  if(id==='support'){loadSupport();loadDeletionRequests();loadOtpLocks();loadSupportContact();}
   if(id==='partners'){loadPartners();}
 }
 
@@ -3471,6 +3503,59 @@ async function loadSmsBalance() {
        : n < 2000 ? '  — kam ho rahe hain' : '')
       + (d.provider ? '   (' + d.provider + ')' : '');
   } catch (e) { el.style.color = '#c62828'; el.textContent = e.message; }
+}
+
+// ── Support numbers ──
+async function loadSupportContact() {
+  try {
+    const d = await aJson('/api/admin/support-contact');
+    const v = {}; (d.settings || []).forEach(x => { v[x.key] = x.value || ''; });
+    ['whatsapp','helpline','email','hours'].forEach(k => { const el = document.getElementById('sc-' + k); if (el) el.value = v[k] || ''; });
+    document.getElementById('sc-result').textContent = '';
+  } catch (e) { const o = document.getElementById('sc-result'); if (o) { o.style.color = '#c62828'; o.textContent = e.message; } }
+}
+async function saveSupportContact() {
+  const body = {}; ['whatsapp','helpline','email','hours'].forEach(k => { body[k] = document.getElementById('sc-' + k).value; });
+  const out = document.getElementById('sc-result');
+  try {
+    const d = await aFetch('/api/admin/support-contact', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+    if (!d.success) { out.style.color = '#c62828'; out.textContent = d.error || 'Save nahi hua'; return; }
+    const v = {}; (d.settings || []).forEach(x => { v[x.key] = x.value || ''; });
+    ['whatsapp','helpline','email','hours'].forEach(k => { document.getElementById('sc-' + k).value = v[k] || ''; });
+    out.style.color = '#1b5e20';
+    out.textContent = 'Saved — apps me: ' + (['whatsapp','helpline','email'].filter(k => v[k]).join(', ') || 'kuch nahi');
+  } catch (e) { out.style.color = '#c62828'; out.textContent = e.message; }
+}
+
+// ── OTP locked rides ──
+async function loadOtpLocks() {
+  const box = document.getElementById('otp-locks-container');
+  if (!box) return;
+  box.innerHTML = '<div class=loading>Loading...</div>';
+  try {
+    const d = await aJson('/api/admin/otp-locks');
+    const rows = d.rides || [];
+    if (!rows.length) { box.innerHTML = '<div style="color:#2e7d32;font-size:13px">Koi lock hui ride nahi ✓</div>'; return; }
+    box.innerHTML = '<table><tr><th>Ride</th><th>Driver</th><th>Rider</th><th>Raasta</th><th>Lock</th><th>Driver ki request</th><th></th></tr>'
+      + rows.map(r => '<tr>'
+        + '<td>#' + r.id + '<br><small>' + esc(r.status) + ' · ' + rupee(r.fare) + '</small></td>'
+        + '<td>' + esc(r.driver_name || '-') + '<br><small>' + esc(r.driver_phone || '') + '</small></td>'
+        + '<td>' + esc(r.passenger_phone || '-') + '</td>'
+        + '<td><small>' + esc(trunc(r.pickup, 30)) + ' → ' + esc(trunc(r.drop_location, 30)) + '</small></td>'
+        + '<td><small>' + fmt(r.otp_locked_at) + '<br>' + (r.otp_fail_count || 0) + ' galat</small></td>'
+        + '<td>' + (r.otp_unlock_requested_at ? '<b style="color:#e65100">Maangi ' + fmt(r.otp_unlock_requested_at) + '</b><br><small>' + esc(r.otp_unlock_reason || '') + '</small>' : '<small style="color:#888">Abhi nahi</small>') + '</td>'
+        + '<td style="white-space:nowrap"><button class="refresh-btn" onclick="unlockOtp(' + r.id + ',false)">🔓 Unlock</button> '
+        + '<button class="refresh-btn" onclick="unlockOtp(' + r.id + ',true)">🔐 Naya OTP ke saath</button></td>'
+        + '</tr>').join('') + '</table>';
+  } catch (e) { box.innerHTML = '<p style="color:#c62828">' + esc(e.message) + '</p>'; }
+}
+async function unlockOtp(id, fresh) {
+  if (!confirm('Ride #' + id + (fresh ? ' ko naye OTP ke saath' : '') + ' unlock karein? Pehle rider se pakka kar lein.')) return;
+  try {
+    const d = await aFetch('/api/admin/otp-locks/' + id + '/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ new_otp: !!fresh }) }).then(r => r.json());
+    if (!d.success) { alert(d.error || 'Unlock nahi hua'); return; }
+    loadOtpLocks();
+  } catch (e) { alert(e.message); }
 }
 
 async function loadDownloadSettings() {

@@ -849,6 +849,18 @@ io.on('connection', (socket) => {
 // ── Startup tasks ────────────────────────────────
 setTimeout(async () => {
   // ── Matching tables — must exist before indexes below ────────────────────────
+  // Start-OTP lock (8 Dec 2026): 5 wrong tries lock the ride until an admin
+  // unlocks it. Without a limit a 4-digit OTP can be guessed in minutes.
+  await db.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS otp_fail_count INT DEFAULT 0`).catch(() => {});
+  await db.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS otp_locked_at TIMESTAMP`).catch(() => {});
+  await db.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS otp_unlock_requested_at TIMESTAMP`).catch(() => {});
+  await db.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS otp_unlock_reason TEXT`).catch(() => {});
+  // Support contact numbers shown inside the apps — edited from admin, so a
+  // new number never needs an app update.
+  await db.query(`CREATE TABLE IF NOT EXISTS support_contact (
+    key VARCHAR(30) PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_at TIMESTAMP DEFAULT NOW())`).catch(() => {});
+  await db.query(`INSERT INTO support_contact (key, value) VALUES ('whatsapp',''),('helpline',''),('email','support@sppero.com'),('hours','')
+    ON CONFLICT (key) DO NOTHING`).catch(() => {});
   await db.query(`
     CREATE TABLE IF NOT EXISTS driver_locations (
       phone      VARCHAR(15) PRIMARY KEY,
