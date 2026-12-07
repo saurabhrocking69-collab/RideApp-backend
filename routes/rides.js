@@ -29,7 +29,7 @@ console.log(ENFORCE
 const { resolvePromoDiscount } = require('./promo');
 const db = require('../config/db');
 const { sendFCM } = require('../config/firebase');
-const { emitToRoom } = require('../config/socket');
+const { emitToRoom, getIO } = require('../config/socket');
 const { assignRideToNextDriver, activateQueuedRide, rideQueue } = require('../workers/rideWorker');
 const { driverLocations } = require('../services/matching');
 const { maskPhone } = require('../services/phone');
@@ -480,8 +480,16 @@ router.post('/accept', gUser, gOwn('driver_phone'), async (req, res) => {
        Socket par, FCM par nahi: ye ek popup band karne ki khabar hai, phone
        bajane ki nahi. */
     const otherDrivers = offeredPhones.filter(p => p !== driver_phone);
+    const io = getIO && getIO();
     for (const phone of otherDrivers) {
       emitToRoom('driver_' + phone, 'rideTaken', { rideId: ride_id, message: 'Ride was taken by another driver' });
+      /* App closed or in the background (no live socket): the "New Ride
+         Request" alarm would sit in the tray and lead nowhere. Replace it,
+         by the same tag, with a silent note on the low-importance channel. */
+      const live = io?.sockets?.adapter?.rooms?.get('driver_' + phone)?.size;
+      if (!live) sendFCM(phone, 'Ride kisi aur ne le li', 'Ye ride ab available nahi hai — agli ride ka intezaar karein.',
+        { type: 'ride_taken', ride_id: String(ride_id) },
+        { channelId: 'driver_status', role: 'driver', tag: 'ride_offer_' + ride_id }).catch(() => {});
     }
 
     /* Dono sirf PADHTE hain aur ek doosre se koi lena-dena nahi rakhte - to

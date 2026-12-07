@@ -13,6 +13,13 @@ const RADIUS_LEVELS_M       = [500, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 80
 const WINDOW_SEC            = 30;   // each radius level gets 30 seconds (real-time rides)
 const SCHEDULED_WINDOW_SEC  = 120;  // 2-minute window for scheduled rides — drivers need time to open app
 const SURGE_GRACE_SEC       = 100;  // customer has 100s to accept surge offer
+/* Waves (8 Dec 2026): a ride goes to the nearest WAVE_SIZE drivers at a
+   time, not to everyone in the radius. With 500 bikes inside 500 m, all 500
+   used to get the alarm, 499 lost the race (won by whoever had the fastest
+   network, not whoever was closest) and every ride cost 500 pushes and 500
+   DB writes. The next wave at the same radius goes out when the window
+   ends; drivers from earlier waves can still accept meanwhile. */
+const WAVE_SIZE             = 12;
 const STALE_GPS_MS          = 15 * 60 * 1000; // 15 min — location older than this → include anyway
 const PRE_ASSIGN_OFFER_SEC  = 180;  // driver has 3 min to respond to pre-queue offer
 // Pre-assignment thresholds
@@ -62,10 +69,11 @@ async function broadcastToRadius(rideId, pickupLat, pickupLng, rideType, radiusM
       [rideId]
     ),
     db.query(
-      `SELECT u.phone, dl.lat, dl.lng, dl.updated_at AS loc_ts
+      `SELECT u.phone, dl.lat, dl.lng, dl.updated_at AS loc_ts, dm.acceptance_rate
        FROM drivers d
        JOIN users u ON d.id = u.id
        LEFT JOIN driver_locations dl ON dl.phone = u.phone
+       LEFT JOIN driver_metrics dm ON dm.phone = u.phone
        WHERE d.verification_status = 'approved'
          AND d.is_online = true
          AND ${vehicleServesSql('d.vehicle_type', '$1')}
@@ -118,6 +126,25 @@ async function broadcastToRadius(rideId, pickupLat, pickupLng, rideType, radiusM
     if (!withinRange) console.log(`[BROADCAST] ride=${rideId} — driver ${dr.phone} excluded (${distKm.toFixed(1)}km > ${(radiusM/1000).toFixed(1)}km)`);
     return withinRange;
   });
+
+  /* Rank: nearest first, nudged by acceptance rate (a driver who ignores
+     most offers counts as up to 500 m further away). Drivers with no or
+     stale GPS go last. Scheduled rides keep the full broadcast — drivers
+     need time to plan, and there is no race at the pickup. */
+  const scheduledWindow = windowSec >= SCHEDULED_WINDOW_SEC;
+  if (!scheduledWindow && eligible.length > WAVE_SIZE && pickupLat && pickupLng) {
+    const score = (dr) => {
+      const fresh = dr.lat && dr.lng && !(dr.loc_ts && (now - new Date(dr.loc_ts).getTime()) > STALE_GPS_MS);
+      if (!fresh) return 1e6;
+      const km = haversineKm(parseFloat(pickupLat), parseFloat(pickupLng), parseFloat(dr.lat), parseFloat(dr.lng));
+      const acc = dr.acceptance_rate == null ? 100 : Math.max(0, Math.min(100, parseFloat(dr.acceptance_rate)));
+      return km + ((100 - acc) / 100) * 0.5;
+    };
+    eligible.sort((a, b) => score(a) - score(b));
+    const total = eligible.length;
+    eligible.length = WAVE_SIZE;
+    console.log(`[BROADCAST] ride=${rideId} radius=${radiusM}m — wave of ${WAVE_SIZE} out of ${total} eligible`);
+  }
 
   console.log(`[BROADCAST] ride=${rideId} radius=${radiusM}m — total_online=${drRes.rows.length} new_eligible=${eligible.length} phones=${JSON.stringify(eligible.map(d => d.phone))}`);
 
@@ -178,7 +205,8 @@ async function broadcastToRadius(rideId, pickupLat, pickupLng, rideType, radiusM
       fcmTitle,
       fcmBody,
       { type: 'new_ride', ride_id: String(rideId), is_scheduled: isScheduledRide ? 'true' : 'false', scheduled_at: scheduledAt ? String(scheduledAt) : '', is_intercity: isIntercity ? 'true' : 'false' },
-      { channelId: 'ride_requests', role: 'driver' }
+      // Tag per ride, so "ride taken" can replace this one in the tray.
+      { channelId: 'ride_requests', role: 'driver', tag: 'ride_offer_' + rideId }
     ).catch(() => {});
     db.query(
       `INSERT INTO driver_metrics (phone, rides_offered) VALUES ($1, 1)
@@ -211,8 +239,9 @@ async function _bmqBroadcastAdvance({ rideId, pickupLat, pickupLng, rideType, ra
     [rideId]
   ).catch(() => {});
 
-  // Try next radius levels until we find drivers or exhaust all
-  for (let i = currentIdx + 1; i < RADIUS_LEVELS_M.length; i++) {
+  // Same radius first: with waves there may be drivers here who have not
+  // been offered yet. Only when it has none left does the radius grow.
+  for (let i = Math.max(0, currentIdx); i < RADIUS_LEVELS_M.length; i++) {
     const nextRadius = RADIUS_LEVELS_M[i];
     const result = await broadcastToRadius(rideId, pickupLat, pickupLng, rideType, nextRadius, currentOffered, windowSec);
     if (result.sent > 0) {
