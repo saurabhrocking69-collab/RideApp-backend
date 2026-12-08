@@ -1745,6 +1745,10 @@ router.post('/rate', gUser, gRide('ride_id'), async (req, res) => {
      their rating too. */
   const { ride_id, rating, review } = req.body;
   try {
+    // Was it rated before? A second rating (re-asked screen, or a change from
+    // Trips) updates the ride but must not ping the driver a second time.
+    const before = await db.query('SELECT rating FROM rides WHERE id = $1', [ride_id]);
+    const firstTime = before.rows[0]?.rating == null;
     await db.query(`UPDATE rides SET rating = $1, review = $2 WHERE id = $3`, [rating, review || null, ride_id]);
     const rideData = await db.query(`SELECT driver_id FROM rides WHERE id = $1`, [ride_id]);
     if (rideData.rows[0]?.driver_id) {
@@ -1780,7 +1784,7 @@ router.post('/rate', gUser, gRide('ride_id'), async (req, res) => {
          Fire-and-forget: rating pehle hi darj ho chuki hai, aur ek soochna
          chook jaane par use palatna nahi chahiye. */
       const nStars = Math.max(0, Math.min(5, parseInt(rating, 10) || 0));
-      if (nStars > 0) {
+      if (nStars > 0 && firstTime) {
         const drv = await db.query('SELECT phone FROM users WHERE id = $1', [rideData.rows[0].driver_id]);
         const drPhone = drv.rows[0]?.phone;
         if (drPhone) {
@@ -1981,7 +1985,7 @@ router.get('/history', gUser, gOwn('phone'), async (req, res) => {
   try {
     const result = await db.query(
       `SELECT r.id, r.pickup, r.drop_location, r.fare, r.ride_type, r.status, r.created_at,
-              r.distance_km, r.is_parcel,
+              r.distance_km, r.is_parcel, r.rating AS my_rating,
               d.name AS driver_name, d.phone AS driver_phone, r.driver_id
        FROM rides r JOIN users u ON r.passenger_id = u.id LEFT JOIN users d ON r.driver_id = d.id
        WHERE u.phone = $1 ORDER BY r.created_at DESC LIMIT 50`,
