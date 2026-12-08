@@ -93,12 +93,12 @@ router.post('/register', async (req, res) => {
    number bhej kar uske DL/Aadhaar/selfie badal deta aur approved driver ko
    wapas 'pending' kar deta. Ab:
    - Token aaya aur sahi hai → usi number ka hona chahiye, warna 403.
-   - Token nahi (ya purana/galat) → sirf NAYA captain ban sakta hai. Jiska
-     driver record pehle se hai, uske kaagaz bina token ke nahi badlenge.
-   Bina token wala raasta isliye khula rakha ki purani app (token nahi bhejti)
-   se naye captain ka registration na toote. Nayi app (OTA cb2ed86) token
-   bhejti hai. Log me "register-bina-token" dikhna band ho jaaye to ise bhi
-   band kar dena. */
+   - Token nahi (ya purana/galat) → 401, kuchh nahi likha jaata.
+   Pehle din bina token wale naye captain ko chhoot thi (purani app token nahi
+   bhejti). Owner ke kehne par usi raat band: us chhoot se koi kisi rider ka
+   naam badal kar uske number par nakli 'pending' driver bana sakta tha.
+   Nayi app (OTA 7f7d41dd) token bhejti hai; purani app wale ko app band karke
+   dobara kholni hai (OTA aa jaata hai) aur OTP se verify karna hai. */
 const jwtLib = require('jsonwebtoken');
 const { authDenied } = require('../middleware/authDenied');
 const last10 = v => String(v || '').replace(/\D/g, '').slice(-10);
@@ -114,15 +114,11 @@ router.post('/register-buddy', async (req, res) => {
     authDenied(req, 'kisi-aur-ka-number');
     return res.status(403).json({ success: false, error: 'You can only register your own number' });
   }
+  if (!tokenPhone) {
+    authDenied(req, token ? 'register-token-galat' : 'register-bina-token');
+    return res.status(401).json({ success: false, error: 'Please close and reopen the Sppero Buddy app to update it, then verify your number with OTP and submit again.' });
+  }
   try {
-    if (!tokenPhone) {
-      const had = await db.query('SELECT 1 FROM drivers d JOIN users u ON u.id = d.id WHERE u.phone = $1', [phone]);
-      if (had.rows.length) {
-        authDenied(req, 'register-bina-token-purana-driver');
-        return res.status(401).json({ success: false, error: 'Please verify your number with OTP again, then submit.' });
-      }
-      console.log('[register-buddy] bina token (purani app) - naya captain, chalne diya');
-    }
     let user = await db.query('SELECT id FROM users WHERE phone = $1', [phone]);
     let userId;
     let freshDriver = false;
