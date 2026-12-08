@@ -575,8 +575,10 @@ router.get('/order-history', userAuth, ownPhone(), async (req, res) => {
       JOIN users u ON r.passenger_id = u.id
       LEFT JOIN cancellations can ON can.ride_id = r.id
       WHERE r.driver_id = $1
-        AND r.created_at::date >= $2::date
-        AND r.created_at::date <= $3::date
+        -- created_at is UTC without a zone; the app asks for IST days. Plain
+        -- ::date put every 00:00–05:30 IST ride on the previous day.
+        AND (r.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date >= $2::date
+        AND (r.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date <= $3::date
         AND r.status IN ('completed', 'cancelled')
       ORDER BY r.created_at DESC
       LIMIT 200

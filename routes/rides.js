@@ -2412,13 +2412,14 @@ router.get('/customer-analytics', gUser, gOwn('phone'), async (req, res) => {
                TO_CHAR(dates.day, 'Dy') AS label,
                COALESCE(r.rides, 0) AS rides,
                COALESCE(r.spent, 0) AS spent
-        FROM (SELECT generate_series(NOW()::date - 6, NOW()::date, '1 day'::interval)::date AS day) AS dates
+        FROM (SELECT generate_series((NOW() AT TIME ZONE 'Asia/Kolkata')::date - 6, (NOW() AT TIME ZONE 'Asia/Kolkata')::date, '1 day'::interval)::date AS day) AS dates
         LEFT JOIN (
-          SELECT DATE(created_at) AS day, COUNT(*) AS rides,
+          -- IST days (created_at is UTC without a zone)
+          SELECT (created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date AS day, COUNT(*) AS rides,
                  COALESCE(SUM(fare - COALESCE(discount,0)),0) AS spent
           FROM rides WHERE passenger_id = $1 AND status = 'completed'
-            AND created_at >= NOW() - INTERVAL '7 days'
-          GROUP BY DATE(created_at)
+            AND created_at >= NOW() - INTERVAL '8 days'
+          GROUP BY 1
         ) AS r ON r.day = dates.day
         ORDER BY dates.day`, [uid]),
 
