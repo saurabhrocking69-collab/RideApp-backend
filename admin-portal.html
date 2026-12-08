@@ -3538,19 +3538,19 @@ async function loadOtpLocks() {
     if (!rows.length) { box.innerHTML = '<div style="color:#2e7d32;font-size:13px">Koi lock hui ride nahi ✓</div>'; return; }
     box.innerHTML = '<table><tr><th>Ride</th><th>Driver</th><th>Rider</th><th>Raasta</th><th>Lock</th><th>Driver ki request</th><th></th></tr>'
       + rows.map(r => '<tr>'
-        + '<td>#' + r.id + '<br><small>' + esc(r.status) + ' · ' + rupee(r.fare) + '</small></td>'
+        + '<td>#' + esc(String(r.id).slice(0, 8)) + '<br><small>' + esc(r.status) + ' · ' + rupee(r.fare) + '</small></td>'
         + '<td>' + esc(r.driver_name || '-') + '<br><small>' + esc(r.driver_phone || '') + '</small></td>'
         + '<td>' + esc(r.passenger_phone || '-') + '</td>'
         + '<td><small>' + esc(trunc(r.pickup, 30)) + ' → ' + esc(trunc(r.drop_location, 30)) + '</small></td>'
         + '<td><small>' + fmt(r.otp_locked_at) + '<br>' + (r.otp_fail_count || 0) + ' galat</small></td>'
         + '<td>' + (r.otp_unlock_requested_at ? '<b style="color:#e65100">Maangi ' + fmt(r.otp_unlock_requested_at) + '</b><br><small>' + esc(r.otp_unlock_reason || '') + '</small>' : '<small style="color:#888">Abhi nahi</small>') + '</td>'
-        + '<td style="white-space:nowrap"><button class="refresh-btn" onclick="unlockOtp(' + r.id + ',false)">🔓 Unlock</button> '
-        + '<button class="refresh-btn" onclick="unlockOtp(' + r.id + ',true)">🔐 Naya OTP ke saath</button></td>'
+        + '<td style="white-space:nowrap"><button class="refresh-btn" onclick="unlockOtp(\'' + esc(r.id) + '\',false)">🔓 Unlock</button> '
+        + '<button class="refresh-btn" onclick="unlockOtp(\'' + esc(r.id) + '\',true)">🔐 Naya OTP ke saath</button></td>'
         + '</tr>').join('') + '</table>';
   } catch (e) { box.innerHTML = '<p style="color:#c62828">' + esc(e.message) + '</p>'; }
 }
 async function unlockOtp(id, fresh) {
-  if (!confirm('Ride #' + id + (fresh ? ' ko naye OTP ke saath' : '') + ' unlock karein? Pehle rider se pakka kar lein.')) return;
+  if (!confirm('Ride #' + String(id).slice(0, 8) + (fresh ? ' ko naye OTP ke saath' : '') + ' unlock karein? Pehle rider se pakka kar lein.')) return;
   try {
     const d = await aFetch('/api/admin/otp-locks/' + id + '/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ new_otp: !!fresh }) }).then(r => r.json());
     if (!d.success) { alert(d.error || 'Unlock nahi hua'); return; }

@@ -693,7 +693,7 @@ router.post('/start', gUser, gOwn('driver_phone'), async (req, res) => {
   if (!driver_phone) return res.status(400).json({ success: false, message: 'driver_phone required' });
   try {
     const check = await db.query(
-      `SELECT r.start_otp, r.otp_fail_count, r.otp_locked_at, r.otp_unlock_requested_at, u.phone as dr_phone
+      `SELECT r.status, r.start_otp, r.otp_fail_count, r.otp_locked_at, r.otp_unlock_requested_at, u.phone as dr_phone
          FROM rides r LEFT JOIN users u ON r.driver_id=u.id WHERE r.id=$1`, [ride_id]);
     const row = check.rows[0];
     if (!row) return res.status(404).json({ success: false, message: 'Ride not found' });
@@ -702,6 +702,12 @@ router.post('/start', gUser, gOwn('driver_phone'), async (req, res) => {
     // and a ride with no driver_id skipped the ownership check entirely.
     if (row.dr_phone !== driver_phone)
       return res.status(403).json({ success: false, message: 'This ride does not belong to you' });
+    // Repeat of a start that already went through (the first answer was lost
+    // on a weak network): say yes again instead of "confirm arrived first".
+    if (row.status === 'started' && String(row.start_otp) === String(otp || '')) {
+      console.log(`[start] ${ride_id} by ${driver_phone} — already started, repeat ok`);
+      return res.json({ success: true, message: 'Trip started!', repeat: true });
+    }
     if (row.otp_locked_at)
       return res.status(423).json({ success: false, locked: true, unlock_requested: !!row.otp_unlock_requested_at,
         message: 'OTP locked after 5 wrong tries. Request an unlock from Sppero support.' });
@@ -724,6 +730,7 @@ router.post('/start', gUser, gOwn('driver_phone'), async (req, res) => {
           message: 'Wrong OTP 5 times — this ride is locked. Request an unlock from Sppero support.' });
       }
       const left = Math.max(0, OTP_MAX_TRIES - n);
+      console.log(`[start] ${ride_id} by ${driver_phone} — wrong OTP, ${left} left`);
       return res.status(400).json({ success: false, attempts_left: left,
         message: `Incorrect OTP! ${left} ${left === 1 ? 'try' : 'tries'} left.` });
     }
@@ -731,10 +738,12 @@ router.post('/start', gUser, gOwn('driver_phone'), async (req, res) => {
     await transitionRide(ride_id, 'started');
     // Record actual trip start time so /complete can calculate real time fare
     db.query(`UPDATE rides SET trip_started_at = NOW(), otp_fail_count = 0 WHERE id = $1`, [ride_id]).catch(() => {});
+    console.log(`[start] ${ride_id} by ${driver_phone} — started`);
     res.json({ success: true, message: 'Trip started!' });
   } catch (err) {
     if (err.message?.includes('Invalid transition') || err.message?.includes('Concurrent transition'))
-      return res.status(409).json({ success: false, message: 'Trip cannot start yet — please confirm arrived first' });
+      { console.log(`[start] ${ride_id} by ${driver_phone} — 409 ${err.message}`);
+        return res.status(409).json({ success: false, message: 'Trip cannot start yet — please confirm arrived first' }); }
     console.error('[rides] start:', err.message);
     res.status(500).json({ error: 'Something went wrong — please try again' });
   }

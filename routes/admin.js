@@ -342,8 +342,9 @@ router.get('/otp-locks', async (_req, res) => {
    start OTP (use when the old one may have been seen or guessed); the rider
    app shows the ride's current OTP, so the rider gets the new one there. */
 router.post('/otp-locks/:id/unlock', async (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  if (!id) return res.status(400).json({ error: 'bad id' });
+  // Ride ids are UUIDs, not numbers.
+  const id = String(req.params.id || '').trim();
+  if (!/^[0-9a-f-]{8,40}$/i.test(id)) return res.status(400).json({ error: 'bad id' });
   const fresh = !!(req.body && req.body.new_otp);
   try {
     const r = await db.query(`
