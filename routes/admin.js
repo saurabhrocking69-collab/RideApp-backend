@@ -720,7 +720,9 @@ router.post('/parcel-disputes/resolve', async (req, res) => {
     }
 
     if (d.customer_phone) sendFCM(d.customer_phone, '✅ Report Resolved', refund > 0 ? `₹${refund} refunded to your wallet.` : 'After review, no refund was issued.', { type: 'advance_refunded', ride_id: String(d.ride_id) }, { role: 'customer' }).catch(() => {});
-    if (d.driver_phone) sendFCM(d.driver_phone, penalty > 0 ? '⚠️ Delivery Dispute Resolved' : '✅ Delivery Dispute Resolved', penalty > 0 ? `₹${penalty} deducted from your account for an unresolved delivery dispute.${suspend_driver ? ' Your account has been suspended.' : ''}` : 'A delivery dispute against you was reviewed and closed with no penalty.', { type: 'ride_cancelled' }, { role: 'driver' }).catch(() => {});
+    /* 8 Dec 2026: type pehle 'ride_cancelled' tha - driver app us par "Customer Cancelled the Ride" popup khol deti thi,
+       jabki ye faisla ek purane parcel jhagde ka hai. Apna type: app use sirf soochna ki tarah dikhati hai. */
+    if (d.driver_phone) sendFCM(d.driver_phone, penalty > 0 ? '⚠️ Delivery Dispute Resolved' : '✅ Delivery Dispute Resolved', penalty > 0 ? `₹${penalty} deducted from your account for an unresolved delivery dispute.${suspend_driver ? ' Your account has been suspended.' : ''}` : 'A delivery dispute against you was reviewed and closed with no penalty.', { type: 'dispute_resolved', ride_id: String(d.ride_id) }, { role: 'driver' }).catch(() => {});
 
     res.json({ success: true, refund, penalty, suspended: !!suspend_driver });
   } catch (err) { console.error('[admin] parcel-dispute resolve', err.message); res.status(500).json({ error: err.message }); }
