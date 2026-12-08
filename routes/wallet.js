@@ -231,8 +231,11 @@ router.get('/driver/detail', userAuth, async (req, res) => {
     // delivery AS a parcel delivery — without them a completed parcel is
     // indistinguishable from an ordinary passenger ride here, since both just
     // carry a vehicle ride_type like 'bike'.
+    // fare = what the customer paid (after promo) - the driver is credited
+    // (fare - discount - commission), so Net in the app must start from this.
     const rides = await db.query(
-      `SELECT r.id, r.fare, r.payment_method, r.ride_type, r.created_at, r.commission_amount,
+      `SELECT r.id, GREATEST(0, r.fare - COALESCE(r.discount, 0)) AS fare, r.fare AS gross_fare, r.discount,
+              r.payment_method, r.ride_type, r.created_at, r.commission_amount,
               r.is_parcel, r.return_status, r.package_size,
               p.name AS passenger_name
        FROM rides r JOIN users d ON r.driver_id=d.id LEFT JOIN users p ON r.passenger_id=p.id

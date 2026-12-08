@@ -4,6 +4,30 @@ const path = require('path');
 const db = require('../config/db');
 const { sendFCM, sendToToken } = require('../config/firebase');
 const { HOURLY_FARES, INTERCITY_FARES, PARCEL_FARES, PARCEL_SIZE_SURCHARGE, setSurge, getSurge } = require('../services/pricing');
+
+/* Hourly package edits and the hourly surge used to live only in memory, so
+   every deploy/restart silently put them back to the code defaults. Kept in
+   pricing_settings now and loaded at start. */
+db.query(`CREATE TABLE IF NOT EXISTS pricing_settings (key TEXT PRIMARY KEY, value JSONB, updated_at TIMESTAMPTZ DEFAULT NOW())`)
+  .then(() => db.query("SELECT key, value FROM pricing_settings WHERE key IN ('hourly_surge','hourly_fares')"))
+  .then(r => {
+    for (const row of r.rows || []) {
+      if (row.key === 'hourly_surge') { const m = parseFloat(row.value); if (m >= 1 && m <= 3) setSurge(m); }
+      if (row.key === 'hourly_fares' && row.value && typeof row.value === 'object') {
+        for (const [v, pk] of Object.entries(row.value)) {
+          if (!HOURLY_FARES[v]) continue;
+          for (const [h, cfg] of Object.entries(pk || {})) {
+            if (!cfg || typeof cfg !== 'object') continue;
+            HOURLY_FARES[v][h] = { ...(HOURLY_FARES[v][h] || {}), ...cfg };
+          }
+        }
+      }
+    }
+  })
+  .catch(e => console.warn('[admin] pricing_settings load failed:', e.message));
+const savePricing = (key, value) => db.query(
+  `INSERT INTO pricing_settings (key, value, updated_at) VALUES ($1, $2::jsonb, NOW())
+   ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, updated_at = NOW()`, [key, JSON.stringify(value)]);
 const { refundToWallet, creditDriverWallet } = require('../services/advance');
 const { getIO, emitToRoom } = require('../config/socket');
 
@@ -1005,20 +1029,31 @@ router.post('/promos/toggle', async (req, res) => {
 });
 
 // POST /api/admin/surge
-router.post('/surge', (req, res) => {
-  const { multiplier } = req.body;
-  if (!multiplier || multiplier < 1 || multiplier > 3) return res.status(400).json({ error: '1.0 to 3.0 ke beech rakho' });
-  setSurge(parseFloat(multiplier));
-  res.json({ success: true, surge: getSurge() });
+// Applies to Book by Hour packages only (city rides use the per-ride surge
+// the customer accepts while searching). Saved so it survives restarts.
+router.post('/surge', async (req, res) => {
+  const m = parseFloat(req.body.multiplier);
+  if (!(m >= 1 && m <= 3)) return res.status(400).json({ error: '1.0 to 3.0 ke beech rakho' });
+  setSurge(m);
+  try { await savePricing('hourly_surge', m); } catch (e) { return res.status(500).json({ error: 'Set for now, but could not save: ' + e.message }); }
+  res.json({ success: true, surge: getSurge(), applies_to: 'hourly' });
 });
 
 // POST /api/admin/hourly-fares
-router.post('/hourly-fares', (req, res) => {
+router.post('/hourly-fares', async (req, res) => {
   const { vehicle_type, package_hours, fare, km } = req.body;
   if (!HOURLY_FARES[vehicle_type]) return res.status(400).json({ error: 'Invalid vehicle type' });
   if (!HOURLY_FARES[vehicle_type][package_hours]) HOURLY_FARES[vehicle_type][package_hours] = {};
-  if (fare) HOURLY_FARES[vehicle_type][package_hours].fare = fare;
-  if (km) HOURLY_FARES[vehicle_type][package_hours].km = km;
+  const nf = parseFloat(fare), nk = parseFloat(km);
+  if (nf > 0) HOURLY_FARES[vehicle_type][package_hours].fare = nf;
+  if (nk > 0) HOURLY_FARES[vehicle_type][package_hours].km = nk;
+  // Persist only the packages (not 'extra'), all vehicles, so a restart keeps them.
+  const snap = {};
+  for (const [v, pk] of Object.entries(HOURLY_FARES)) {
+    snap[v] = {};
+    for (const [h, c] of Object.entries(pk)) if (c && typeof c === 'object') snap[v][h] = { fare: c.fare, km: c.km };
+  }
+  try { await savePricing('hourly_fares', snap); } catch (e) { return res.status(500).json({ error: 'Updated for now, but could not save: ' + e.message }); }
   res.json({ success: true, updated: HOURLY_FARES[vehicle_type][package_hours] });
 });
 

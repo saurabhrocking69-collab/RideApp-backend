@@ -3,7 +3,7 @@ const router = express.Router();
 const db = require('../config/db');
 const { sendFCM } = require('../config/firebase');
 const { emitToRoom, getIO } = require('../config/socket');
-const { HOURLY_FARES, getSurge } = require('../services/pricing');
+const { HOURLY_FARES, getSurge, hourlyFaresView } = require('../services/pricing');
 const { useSubscriptionIfActive } = require('../services/subscription');
 const { vehicleServesSql } = require('../services/matching');
 const userAuth = require('../middleware/userAuth');
@@ -91,7 +91,7 @@ async function doCompleteHourly(booking_id, actual_km) {
 }
 
 // GET /api/hourly/packages
-router.get('/packages', (req, res) => res.json({ fares: HOURLY_FARES }));
+router.get('/packages', (req, res) => res.json({ fares: hourlyFaresView(), surge: getSurge() }));
 
 // POST /api/hourly/book
 router.post('/book', userAuth, ownPhone('phone'), async (req, res) => {

@@ -204,4 +204,19 @@ function calculateFare(f, distKm, durationMin = 0, isNight = false) {
   };
 }
 
-module.exports = { HOURLY_FARES, INTERCITY_FARES, PARCEL_FARES, PARCEL_SIZE_SURCHARGE, PARCEL_RETURN_FEE_PCT, getSurge: () => SURGE_MULTIPLIER, setSurge: (v) => { SURGE_MULTIPLIER = v; }, calculateFare, calculateIntercityFare, calculateParcelFare, getISTHour };
+/* What the rider app should SHOW for hourly packages: the same surged price
+   /api/hourly/book will charge. Before 8 Dec 2026 the app was sent the plain
+   table while booking charged table x surge. */
+function hourlyFaresView() {
+  const m = SURGE_MULTIPLIER || 1;
+  const out = {};
+  for (const [v, pk] of Object.entries(HOURLY_FARES)) {
+    out[v] = {};
+    for (const [k, val] of Object.entries(pk)) {
+      out[v][k] = (val && typeof val === 'object' && val.fare != null) ? { ...val, fare: Math.round(val.fare * m) } : val;
+    }
+  }
+  return out;
+}
+
+module.exports = { hourlyFaresView, HOURLY_FARES, INTERCITY_FARES, PARCEL_FARES, PARCEL_SIZE_SURCHARGE, PARCEL_RETURN_FEE_PCT, getSurge: () => SURGE_MULTIPLIER, setSurge: (v) => { SURGE_MULTIPLIER = v; }, calculateFare, calculateIntercityFare, calculateParcelFare, getISTHour };

@@ -71,7 +71,7 @@ router.get('/fare-settings', async (req, res) => {
 // App fetches this at startup + every 5 min to stay in sync with admin panel changes
 router.get('/app/config', async (req, res) => {
   try {
-    const { getSurge, HOURLY_FARES } = require('../services/pricing');
+    const { getSurge, hourlyFaresView } = require('../services/pricing');
     const faresResult = await db.query('SELECT * FROM fare_settings ORDER BY vehicle_type');
     const faresMap = {};
     for (const row of faresResult.rows) {
@@ -97,7 +97,7 @@ router.get('/app/config', async (req, res) => {
     res.json({
       fares:               faresMap,
       surge:               getSurge(),
-      hourly_fares:        HOURLY_FARES,
+      hourly_fares:        hourlyFaresView(),
       cancel_settings:     cancelSettings,
       fetched_at:          new Date().toISOString(),
     });

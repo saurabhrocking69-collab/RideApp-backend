@@ -62,6 +62,52 @@ db.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_type VARCHAR(20)").ca
 // Dynamic ETA correction columns + table
 db.query('ALTER TABLE rides ADD COLUMN IF NOT EXISTS driver_matched_at TIMESTAMP').catch(() => {});
 db.query('ALTER TABLE rides ADD COLUMN IF NOT EXISTS eta_estimate_min SMALLINT').catch(() => {});
+// Upfront fare (8 Dec 2026): the trip time the fare was priced on, and whether
+// the night rate applied at booking - so completion charges what was shown.
+db.query('ALTER TABLE rides ADD COLUMN IF NOT EXISTS est_duration_min NUMERIC').catch(() => {});
+db.query('ALTER TABLE rides ADD COLUMN IF NOT EXISTS booked_is_night BOOLEAN').catch(() => {});
+
+/* Distance/time the app sends are only trusted within what the map allows.
+   Road distance is never shorter than the straight line between pickup and
+   drop, and is rarely more than ~3x it. Outside that band (an old app, a
+   broken route, or a tampered request) fall back to straight line x 1.35, the
+   usual city road factor. Duration is kept between 0.6 (100 km/h) and 8 min per km. */
+function saneTrip(distRaw, durRaw, pLat, pLng, dLat, dLng) {
+  let dist = parseFloat(distRaw) || 0;
+  const ok = [pLat, pLng, dLat, dLng].every(v => v != null && v !== '' && !isNaN(parseFloat(v)));
+  if (ok) {
+    const crow = haversineKm(parseFloat(pLat), parseFloat(pLng), parseFloat(dLat), parseFloat(dLng));
+    if (!(dist >= crow * 0.95 && dist <= crow * 3 + 2)) dist = Math.round(crow * 1.35 * 100) / 100;
+  }
+  if (!(dist > 0)) dist = 5;
+  let dur = parseFloat(durRaw);
+  if (!(dur > 0)) dur = (dist / 20) * 60;
+  dur = Math.min(Math.max(dur, dist * 0.6), dist * 8 + 10);
+  return { dist, dur };
+}
+
+/* Upfront fare. The customer is charged what the booking screen showed
+   (plus any surge they agreed to). The one exception: if the trip runs much
+   longer than the time it was priced on (jam, detour the customer asked
+   for), the minutes beyond a 15-minute grace are added at the per-minute
+   rate - never more than half the booked fare. Night rate is the one that
+   applied at booking. Old rides with no stored estimate keep the booked fare. */
+const OVERTIME_GRACE_MIN = 15;
+function upfrontFinalFare(ride, fsTimeRate, fsNightMult, actualDurMin) {
+  const fare = parseFloat(ride.fare) || 0;
+  const booked = ride.base_fare != null ? parseFloat(ride.base_fare) : fare;   // before surge
+  const surgeExtra = Math.max(0, fare - booked);
+  let extra = 0;
+  const est = ride.est_duration_min != null ? parseFloat(ride.est_duration_min) : null;
+  if (est != null && actualDurMin != null) {
+    const over = actualDurMin - est - OVERTIME_GRACE_MIN;
+    if (over > 0) {
+      const mult = ride.booked_is_night ? (parseFloat(fsNightMult) || 1) : 1;
+      extra = Math.min(Math.round(over * (parseFloat(fsTimeRate) || 0) * mult), Math.round(booked * 0.5));
+    }
+  }
+  return { fare: Math.round(booked + surgeExtra + extra), overtime_extra: extra, surge_extra: surgeExtra };
+}
 // "Book for someone else" — who's physically riding, if not the account
 // holder. Null means the account holder is riding themselves. The account
 // holder (passenger_id) stays the source of truth for payment/refunds/OTP;
@@ -252,8 +298,7 @@ router.post('/book', gUser, gOwn('passenger_phone'), async (req, res) => {
       console.warn('[rides] supersede check failed:', e.message);
     }
 
-    const distance = parseFloat(req.body.distance) || 5;
-    const durationMin = parseFloat(req.body.duration_min) || (distance / 20) * 60;
+    const { dist: distance, dur: durationMin } = saneTrip(req.body.distance, req.body.duration_min, pickup_lat, pickup_lng, drop_lat, drop_lng);
     const fareRes = await db.query('SELECT * FROM fare_settings WHERE vehicle_type = $1', [ride_type]);
     const defaultFares = {
       luxury:        { base_fare: 80,  per_km_rate: 25, per_km_rate_t2: 28, per_km_rate_t3: 30, time_rate: 1.5,  platform_fee: 3.0, min_fare: 120, night_multiplier: 1.8, night_start: '22:00', night_end: '06:00' },
@@ -314,9 +359,9 @@ router.post('/book', gUser, gOwn('passenger_phone'), async (req, res) => {
 
     // Surge is NOT applied at booking — it's offered to customer only after no driver accepts
     const ride = await db.query(
-      `INSERT INTO rides (passenger_id, pickup, drop_location, ride_type, fare, status, pickup_lat, pickup_lng, drop_lat, drop_lng, discount, promo_code, distance_km, platform_fee, route_polyline, route_type, advance_amount, advance_status, advance_order_id, advance_payment_id, rider_name, rider_phone)
-       VALUES ($1, $2, $3, $4, $5, 'requested', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) RETURNING *`,
-      [passenger.rows[0].id, pickup, drop_location, ride_type, fare, pickup_lat || null, pickup_lng || null, drop_lat || null, drop_lng || null, finalDiscount, promo_code || null, distance, platFee, route_polyline || null, route_type || null, advanceAmount, advanceAmount > 0 ? 'paid' : 'none', advanceOrderId, advancePaymentId, riderNameVal, riderPhoneVal]
+      `INSERT INTO rides (passenger_id, pickup, drop_location, ride_type, fare, status, pickup_lat, pickup_lng, drop_lat, drop_lng, discount, promo_code, distance_km, platform_fee, route_polyline, route_type, advance_amount, advance_status, advance_order_id, advance_payment_id, rider_name, rider_phone, est_duration_min, booked_is_night)
+       VALUES ($1, $2, $3, $4, $5, 'requested', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) RETURNING *`,
+      [passenger.rows[0].id, pickup, drop_location, ride_type, fare, pickup_lat || null, pickup_lng || null, drop_lat || null, drop_lng || null, finalDiscount, promo_code || null, distance, platFee, route_polyline || null, route_type || null, advanceAmount, advanceAmount > 0 ? 'paid' : 'none', advanceOrderId, advancePaymentId, riderNameVal, riderPhoneVal, Math.round(durationMin * 10) / 10, !!isNight]
     );
 
     const disc = finalDiscount;
@@ -1156,21 +1201,17 @@ router.post('/complete', gUser, gOwn('driver_phone'), async (req, res) => {
     // Intercity fares are FIXED at booking (own long-distance model with day
     // allowance + night halts) — never run the city meter recalc on them, or a
     // multi-day trip's duration (17,280 min for 12 days) would balloon the fare.
+    // Upfront fare: what the booking showed (+ agreed surge), plus overtime
+    // only when the trip ran 15+ min past its estimate. See upfrontFinalFare.
+    // (Before 8 Dec 2026 this re-ran the meter on actual time and the
+    // completion-time night rate, and dropped any surge the customer accepted.)
     let finalFare = parseFloat(ride.fare);
-    let finalPlatFee = parseFloat(ride.platform_fee || 0);
-    if (!ride.is_intercity && !ride.is_parcel && ride.trip_started_at && ride.fs_time != null) {
-      const actualDurMin = (Date.now() - new Date(ride.trip_started_at).getTime()) / 60000;
-      const distKm = parseFloat(ride.distance_km) || 5;
-      const hourNow = getISTHour();
-      const isNightNow = hourNow >= parseInt(String(ride.fs_ns || '22').split(':')[0]) || hourNow < parseInt(String(ride.fs_ne || '6').split(':')[0]);
-      const fsRow = {
-        base_fare: ride.fs_base, per_km_rate: ride.fs_pkr, per_km_rate_t2: ride.fs_pkr2,
-        per_km_rate_t3: ride.fs_pkr3, time_rate: ride.fs_time, platform_fee: ride.fs_platfee,
-        min_fare: ride.fs_min, night_multiplier: ride.fs_night,
-      };
-      const recalc = calculateFare(fsRow, distKm, actualDurMin, isNightNow);
-      finalFare    = recalc.fare;
-      finalPlatFee = recalc.platform_fee;
+    const finalPlatFee = parseFloat(ride.platform_fee || 0);
+    if (!ride.is_intercity && !ride.is_parcel) {
+      const actualDurMin = ride.trip_started_at ? (Date.now() - new Date(ride.trip_started_at).getTime()) / 60000 : null;
+      const up = upfrontFinalFare(ride, ride.fs_time, ride.fs_night, actualDurMin);
+      finalFare = up.fare;
+      if (up.overtime_extra > 0) console.log(`[rides] overtime +₹${up.overtime_extra} ride=${ride_id} (${Math.round(actualDurMin)} min vs est ${ride.est_duration_min})`);
     }
 
     // ── Early completion detection ───────────────────────────
@@ -2047,30 +2088,38 @@ router.post('/switch-vehicle', gUser, gRide('ride_id'), async (req, res) => {
     return res.status(400).json({ error: 'Invalid vehicle type' });
   try {
     const r = await db.query(
-      `SELECT pickup_lat, pickup_lng, distance, is_intercity FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL`,
+      `SELECT pickup_lat, pickup_lng, distance_km, est_duration_min, booked_is_night, discount, is_intercity
+         FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL`,
       [ride_id]
     );
     if (!r.rows[0]) return res.json({ success: false, message: 'Ride not found or already assigned' });
     // Intercity fares use their own long-distance model — a city-rate recalc here would misprice a 300km trip
     if (r.rows[0].is_intercity) return res.json({ success: false, message: 'Vehicle switch is not available for intercity trips' });
-    const { pickup_lat, pickup_lng, distance } = r.rows[0];
+    const { pickup_lat, pickup_lng } = r.rows[0];
 
-    // Recalculate fare for new vehicle type
+    /* Same fare rule as /book (it used to read a 'distance' column that does
+       not exist, so every switch failed, and priced with an old base+per-km
+       formula). Same trip, same time estimate, same night flag as booked;
+       any surge from the old vehicle is dropped (base_fare cleared). */
     const fareRes = await db.query('SELECT * FROM fare_settings WHERE vehicle_type=$1', [new_vehicle_type]);
-    const defaultFares = { luxury: { base_fare: 80, per_km_rate: 25 }, car: { base_fare: 40, per_km_rate: 15 }, auto: { base_fare: 25, per_km_rate: 12 }, eriksha: { base_fare: 20, per_km_rate: 10 }, bike: { base_fare: 15, per_km_rate: 8 } };
-    const f = fareRes.rows[0] || defaultFares[new_vehicle_type] || defaultFares.auto;
-    const hour = getISTHour();
-    const isNight = hour >= parseInt(String(f.night_start || '22').split(':')[0]) || hour < parseInt(String(f.night_end || '6').split(':')[0]);
-    const dist = parseFloat(distance || '5');
-    let newFare = Math.round(parseFloat(f.base_fare) + dist * parseFloat(f.per_km_rate));
-    if (isNight) newFare = Math.round(newFare * parseFloat(f.night_multiplier || '1.3'));
-    const switchSurge = await getSurgeMultiplier(parseFloat(pickup_lat), parseFloat(pickup_lng));
-    if (switchSurge > 1.0) newFare = Math.round(newFare * switchSurge);
+    if (!fareRes.rows[0]) return res.json({ success: false, message: 'This vehicle type is not available right now' });
+    const f = fareRes.rows[0];
+    const dist = parseFloat(r.rows[0].distance_km) || 5;
+    const dur = r.rows[0].est_duration_min != null ? parseFloat(r.rows[0].est_duration_min) : (dist / 20) * 60;
+    let isNight = r.rows[0].booked_is_night;
+    if (isNight == null) {
+      const hour = getISTHour();
+      isNight = hour >= parseInt(String(f.night_start || '22').split(':')[0]) || hour < parseInt(String(f.night_end || '6').split(':')[0]);
+    }
+    const calc = calculateFare(f, dist, dur, !!isNight);
+    const newFare = calc.fare;
+    const newDiscount = Math.min(parseFloat(r.rows[0].discount || 0), newFare);
 
     // Update ride_type + clear queue (old BullMQ jobs will see mismatched ride_type and bail)
     await db.query(
-      `UPDATE rides SET ride_type=$1, fare=$2, assigned_to_phone=NULL, assignment_expires_at=NULL, assignment_queue='[]' WHERE id=$3`,
-      [new_vehicle_type, newFare, ride_id]
+      `UPDATE rides SET ride_type=$1, fare=$2, platform_fee=$3, discount=$4, base_fare=NULL,
+         assigned_to_phone=NULL, assignment_expires_at=NULL, assignment_queue='[]' WHERE id=$5`,
+      [new_vehicle_type, newFare, calc.platform_fee, newDiscount, ride_id]
     );
 
     emitRideUpdate(ride_id, { status: 'searching', new_vehicle_type, new_fare: '₹' + newFare });
