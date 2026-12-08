@@ -628,9 +628,11 @@ router.post('/arrived', gUser, gOwn('driver_phone'), async (req, res) => {
   if (!driver_phone) return res.status(400).json({ error: 'driver_phone required' });
   try {
     const owner = await db.query(
-      `SELECT 1 FROM rides r JOIN users u ON r.driver_id=u.id WHERE r.id=$1 AND u.phone=$2`, [ride_id, driver_phone]
+      `SELECT r.status FROM rides r JOIN users u ON r.driver_id=u.id WHERE r.id=$1 AND u.phone=$2`, [ride_id, driver_phone]
     );
     if (!owner.rows[0]) return res.status(403).json({ error: 'This ride does not belong to you' });
+    // A repeat after a lost answer on a weak network: already arrived = fine.
+    if (owner.rows[0].status === 'arrived') return res.json({ success: true, repeat: true, message: 'Pickup pe pahunch gaye!' });
 
     // Fetch ETA data before transitioning so we can compute correction
     const etaRow = await db.query(
@@ -1101,7 +1103,24 @@ router.post('/complete', gUser, gOwn('driver_phone'), async (req, res) => {
        LEFT JOIN fare_settings fs ON fs.vehicle_type = r.ride_type
        WHERE r.id=$1 AND r.status='started'`, [ride_id]
     );
-    if (!rideRow.rows[0]) return res.status(404).json({ error: 'Ride not found or not started' });
+    if (!rideRow.rows[0]) {
+      /* Already completed by this driver — the first answer was lost on a
+         weak network and the driver tapped again. Answer like the first time
+         (same fare) so the app moves on to payment instead of showing
+         "not started" and leaving the driver stuck on a finished trip. */
+      const done = await db.query(
+        `SELECT r.fare, r.discount, r.payment_method, d.phone AS dphone
+           FROM rides r LEFT JOIN users d ON r.driver_id = d.id
+          WHERE r.id=$1 AND r.status='completed'`, [ride_id]).catch(() => ({ rows: [] }));
+      const dr = done.rows[0];
+      if (dr && (!driver_phone || dr.dphone === driver_phone)) {
+        const net = Math.max(0, Math.round(parseFloat(dr.fare || 0) - parseFloat(dr.discount || 0)));
+        console.log(`[complete] ${ride_id} by ${driver_phone} — already completed, repeat ok`);
+        return res.json({ success: true, repeat: true, fare: net, payment_method: dr.payment_method,
+          message: 'Trip complete!' });
+      }
+      return res.status(404).json({ error: 'Ride not found or not started' });
+    }
     const ride = rideRow.rows[0];
 
     if (driver_phone && ride.dphone !== driver_phone)
