@@ -27,13 +27,14 @@ const failing = new Set();
    jaye (jaise sarvajanik proxy par chala jaye, jo hua tha), to ye line turant
    dikha degi. Naapa hua: sarvajanik raaste par ~180ms prati chakkar.
 
-   Har 5 minute me ek baar, aur likhta SIRF tab hai jab 25ms se upar jaye -
+   Har 5 minute me ek baar, aur likhta SIRF tab hai jab 80ms se upar jaye (niji raasta 24-42ms
+   naapa gaya 8 Dec 2026; 25ms ki hadd har chakkar par jhootha alarm deti thi) -
    theek chalne par log bharne ki koi wajah nahi. */
 async function checkDatabase() {
   const t = Date.now();
   await db.query('SELECT 1');
   const ms = Date.now() - t;
-  if (ms > 25) console.warn('[HEALTH] DB dheemi hai: ' + ms + 'ms ek chakkar');
+  if (ms > 80) console.warn('[HEALTH] DB dheemi hai: ' + ms + 'ms ek chakkar');
   else console.log('[HEALTH] DB: ' + ms + 'ms');
 
   /* Redis bhi naapo - wahi sawal, wahi keemat.
