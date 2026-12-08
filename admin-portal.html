@@ -79,6 +79,69 @@ input,select,textarea{outline:none}
 .login-btn{width:100%;background:#e94560;color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:800;cursor:pointer;margin-top:16px;transition:opacity .2s}
 .login-btn:hover{opacity:.9}
 .login-err{color:#c62828;font-size:12px;margin-top:10px;text-align:center;min-height:18px}
+/* ── 2026 refresh (8 Dec): sidebar shell, home queues, person search ── */
+:root{--plum:#2E1461;--pink:#FF2D78;--ink:#1B1530;--mut:#6B6480;--line:#ECE9F3;--bg:#F6F5FA;--ok:#16A34A;--bad:#DC2626}
+body{background:var(--bg);color:var(--ink);font-family:Inter,'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.header{background:#fff;border-bottom:1px solid var(--line);padding:0 20px;gap:16px;height:60px}
+.logo{color:var(--plum);font-size:19px;white-space:nowrap}.logo span{color:var(--pink)}
+.gsearch{flex:1;max-width:560px;position:relative}
+.gsearch input{width:100%;padding:10px 14px 10px 38px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:14px;font-family:inherit}
+.gsearch input:focus{border-color:var(--plum);background:#fff}
+.gsearch .ic{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.5;font-size:14px}
+.badge{background:#F1EEF8;color:var(--plum)}
+.refresh-btn{background:var(--plum);border-radius:10px;padding:7px 14px}
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:calc(100vh - 60px)}
+.side{background:#fff;border-right:1px solid var(--line);padding:12px 10px 30px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto}
+.side .grp{font-size:10.5px;font-weight:800;letter-spacing:.8px;color:#A39BB3;text-transform:uppercase;margin:16px 10px 6px}
+.nav{display:flex;align-items:center;gap:10px;width:100%;border:none;background:none;padding:9px 10px;border-radius:10px;font-size:13.5px;font-weight:600;color:#3D3552;cursor:pointer;text-align:left;font-family:inherit}
+.nav:hover{background:#F6F3FB}
+.nav.active{background:var(--plum);color:#fff}
+.nav .ni{width:20px;text-align:center}
+.nav .cnt{margin-left:auto;background:var(--pink);color:#fff;border-radius:20px;font-size:11px;font-weight:800;padding:1px 8px;min-width:22px;text-align:center}
+.nav .cnt:empty{display:none}
+.nav.active .cnt{background:#fff;color:var(--plum)}
+.main{max-width:1340px;padding:22px 26px 60px;margin:0;width:100%}
+.card,.stat-card{border:1px solid var(--line);box-shadow:0 1px 2px rgba(30,20,60,.04);border-radius:16px}
+.card-title{font-size:15px}
+th{background:#FAF9FC;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--line)}
+td{border-bottom:1px solid #F3F1F7;font-size:12.5px}
+.action-btn{border-radius:8px;padding:6px 11px}
+.input-sm{border-color:var(--line);border-radius:10px;padding:8px 11px;font-family:inherit}
+.input-sm:focus{border-color:var(--plum)}
+.page-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.page-h h1{font-size:23px;font-weight:900;letter-spacing:-.4px}
+.page-h p{color:var(--mut);font-size:13px;margin-top:3px}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px;margin-bottom:22px}
+.q{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:160px}
+.q.alert{border:2px solid var(--bad)}
+.q-h{display:flex;align-items:center;gap:11px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.q-h .qi{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.q-h b{font-size:14.5px}.q-h small{display:block;color:var(--mut);font-size:11.5px;font-weight:500;margin-top:1px}
+.q-h .qn{margin-left:auto;font-size:24px;font-weight:900;letter-spacing:-.5px}
+.q-row{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid #F5F3F9;cursor:pointer}
+.q-row:hover{background:#FAF8FD}
+.q-row .t{flex:1;min-width:0}
+.q-row .t1{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-row .t2{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.q-empty{padding:26px 16px;color:#A39BB3;font-size:13px;text-align:center}
+.q-foot{margin-top:auto;padding:10px 16px;text-align:right;border-top:1px solid #F5F3F9}
+.q-foot button{background:none;border:none;color:var(--plum);font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10.5px;font-weight:800;white-space:nowrap}
+.p-ok{background:#DCFCE7;color:#166534}.p-bad{background:#FEE2E2;color:#991B1B}.p-warn{background:#FEF3C7;color:#92400E}.p-info{background:#E0E7FF;color:#3730A3}.p-mut{background:#F1F0F5;color:#5B5270}
+.btn{border:none;border-radius:10px;padding:8px 14px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.5;cursor:default}
+.b-ok{background:var(--ok);color:#fff}.b-bad{background:var(--bad);color:#fff}.b-ghost{background:#F1EEF8;color:var(--plum)}.b-dark{background:var(--plum);color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+.chipq{border:1px solid var(--line);background:#fff;border-radius:20px;padding:4px 10px;font-size:11.5px;cursor:pointer;color:#3D3552;font-family:inherit}
+.chipq:hover{border-color:var(--plum);color:var(--plum)}
+.pr{border:1px solid var(--line);border-radius:14px;margin-bottom:10px;background:#fff}
+.pr-top{display:flex;align-items:center;gap:12px;padding:12px}
+.av{width:42px;height:42px;border-radius:12px;background:#F1EEF8;color:var(--plum);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;flex-shrink:0}
+.pr-form{display:none;padding:0 12px 12px}
+.pr-form.open{display:block}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;font-weight:700;font-size:13px;z-index:3000;box-shadow:0 10px 30px rgba(0,0,0,.25);display:none;max-width:90vw}
+.v-focus{box-shadow:0 0 0 4px rgba(255,45,120,.35)}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;display:flex;overflow-x:auto;gap:4px;padding:8px;border-right:none;border-bottom:1px solid var(--line)}.side .grp{display:none}.nav{width:auto;white-space:nowrap}.header{height:auto;flex-wrap:wrap;padding:10px 14px}.main{padding:14px}}
 </style>
 </head>
 <body>
@@ -86,7 +149,7 @@ input,select,textarea{outline:none}
 <!-- LOGIN OVERLAY -->
 <div id="login-overlay">
   <div class="login-box">
-    <div class="login-logo">Ride<span>App</span></div>
+    <div class="login-logo">Sppero <span>Admin</span></div>
     <div class="login-sub">Admin Portal — Secure Access</div>
     <label class="login-label">Admin Secret Key</label>
     <input type="password" id="login-key" class="login-input" placeholder="Enter admin key..." onkeydown="if(event.key==='Enter')doLogin()">
@@ -235,44 +298,72 @@ input,select,textarea{outline:none}
 </div>
 
 <div class="header">
-  <div class="logo">Ride<span>App</span> Admin</div>
+  <div class="logo">Sppero <span>Admin</span></div>
+  <div class="gsearch"><span class="ic">🔍</span><input id="g-search" placeholder="Kisi ko bhi dhoondo — phone, naam ya gaadi no. (Enter)" onkeydown="if(event.key==='Enter')personSearch(this.value)"></div>
   <div style="display:flex;gap:10px;align-items:center">
     <span class="badge" id="last-refresh">Loading...</span>
     <button class="refresh-btn" onclick="refreshActive()">⟳ Refresh</button>
-    <button onclick="logout()" style="background:none;border:1px solid #444;color:#aaa;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:12px">Logout</button>
+    <button onclick="logout()" class="btn b-ghost">Logout</button>
   </div>
 </div>
 
+<div class="toast" id="toast"></div>
+
+<!-- Person search (header) -->
+<div class="modal-overlay" id="person-modal" onclick="closePersonModal()">
+  <div class="modal-box" style="width:min(640px,96vw)" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closePersonModal()">✕</button>
+    <div style="font-size:18px;font-weight:900;margin-bottom:4px">🔍 Log dhoondo</div>
+    <div style="font-size:12.5px;color:#6B6480;margin-bottom:12px">Customer aur driver dono. Yahin se block / unblock karo.</div>
+    <input id="person-q" class="input-sm" style="font-size:14px;padding:10px 12px;margin-bottom:14px" placeholder="Phone, naam ya gaadi no." onkeydown="if(event.key==='Enter')personSearch(this.value)">
+    <div id="person-results"></div>
+  </div>
+</div>
+
+<div class="shell">
+<aside class="side">
+  <button class="nav active" data-sec="home" onclick="showSection('home',this)"><span class="ni">🏠</span>Aaj ka kaam</button>
+  <div class="grp">Log</div>
+  <button class="nav" data-sec="verify" onclick="showSection('verify',this)"><span class="ni">✅</span>Driver verification<span class="cnt" id="cnt-verify"></span></button>
+  <button class="nav" data-sec="drivers" onclick="showSection('drivers',this)"><span class="ni">🚗</span>Drivers</button>
+  <button class="nav" data-sec="customers" onclick="showSection('customers',this)"><span class="ni">👥</span>Customers</button>
+  <div class="grp">Madad aur shikayat</div>
+  <button class="nav" data-sec="complaints" onclick="showSection('complaints',this)"><span class="ni">⚠️</span>Complaints<span class="cnt" id="cnt-cmp"></span></button>
+  <button class="nav" data-sec="support" onclick="showSection('support',this)"><span class="ni">🎫</span>Support tickets<span class="cnt" id="cnt-sup"></span></button>
+  <button class="nav" data-sec="sos" onclick="showSection('sos',this);loadSosAlerts()"><span class="ni">🆘</span>SOS alerts<span class="cnt" id="cnt-sos"></span></button>
+  <button class="nav" data-sec="incidents" onclick="showSection('incidents',this)"><span class="ni">🚨</span>Incidents</button>
+  <div class="grp">Rides</div>
+  <button class="nav" data-sec="liverides" onclick="showSection('liverides',this);loadLiveRides()"><span class="ni">🔴</span>Live rides</button>
+  <button class="nav" data-sec="rides" onclick="showSection('rides',this)"><span class="ni">🛺</span>Sab rides</button>
+  <div class="grp">Paisa</div>
+  <button class="nav" data-sec="payouts" onclick="showSection('payouts',this)"><span class="ni">💰</span>Driver payouts<span class="cnt" id="cnt-pay"></span></button>
+  <button class="nav" data-sec="transactions" onclick="showSection('transactions',this)"><span class="ni">📋</span>Transactions</button>
+  <button class="nav" data-sec="topups" onclick="showSection('topups',this)"><span class="ni">💳</span>Topups</button>
+  <button class="nav" data-sec="subscriptions" onclick="showSection('subscriptions',this);loadSubscriptions()"><span class="ni">🎯</span>Subscriptions</button>
+  <div class="grp">Badhao</div>
+  <button class="nav" data-sec="marketing" onclick="showSection('marketing',this)"><span class="ni">📣</span>Marketing</button>
+  <button class="nav" data-sec="rewards" onclick="showSection('rewards',this);loadRewards()"><span class="ni">💎</span>Rewards</button>
+  <button class="nav" data-sec="partners" onclick="showSection('partners',this)"><span class="ni">🤝</span>Partners</button>
+  <button class="nav" data-sec="location" onclick="showSection('location',this)"><span class="ni">🗺️</span>Location intel</button>
+  <div class="grp">Setting</div>
+  <button class="nav" data-sec="settings" onclick="showSection('settings',this)"><span class="ni">⚙️</span>Fare aur settings</button>
+</aside>
+
 <div class="main">
-  <div class="stats" id="stats-grid"><div class="loading">Loading dashboard...</div></div>
-
-  <div id="net-earnings-card" style="margin-bottom:20px"><div class="loading">Loading P&amp;L...</div></div>
-
-  <div id="cloudinary-usage-card" style="margin-bottom:20px"><div class="loading">Loading Cloudinary usage...</div></div>
-
-  <div class="tabs">
-    <button class="tab active" onclick="showSection('transactions',this)">📋 Transactions</button>
-    <button class="tab" onclick="showSection('rides',this)">🛺 Rides</button>
-    <button class="tab" onclick="showSection('liverides',this);loadLiveRides()">🔴 Live Rides</button>
-    <button class="tab" onclick="showSection('customers',this)">👥 Customers</button>
-    <button class="tab" onclick="showSection('drivers',this)">🚗 Drivers</button>
-    <button class="tab" onclick="showSection('verify',this)">✅ Verify Drivers</button>
-    <button class="tab" onclick="showSection('topups',this)">💳 Topups</button>
-    <button class="tab" onclick="showSection('marketing',this)">📣 Marketing</button>
-    <button class="tab" onclick="showSection('settings',this)">⚙️ Settings</button>
-    <button class="tab" onclick="showSection('payouts',this)">💰 Payouts</button>
-    <button class="tab" onclick="showSection('partners',this)">🤝 Partners</button>
-    <button class="tab" onclick="showSection('sos',this);loadSosAlerts()">🆘 SOS Alerts</button>
-    <button class="tab" onclick="showSection('complaints',this);loadComplaints()">⚠️ Complaints</button>
-    <button class="tab" onclick="showSection('incidents',this);loadIncidents()">🚨 Incidents</button>
-    <button class="tab" onclick="showSection('rewards',this);loadRewards()">💎 Rewards</button>
-    <button class="tab" onclick="showSection('location',this);loadLocationIntel()">🗺️ Location Intel</button>
-    <button class="tab" onclick="showSection('support',this);loadSupport()">🎫 Support Tickets</button>
-    <button class="tab" onclick="showSection('subscriptions',this);loadSubscriptions()">🎯 Subscriptions</button>
+  <!-- HOME: what needs the admin, most urgent first -->
+  <div id="home" class="section active">
+    <div class="page-h">
+      <div><h1>Aaj ka kaam</h1><p>Jo aapka intezaar kar raha hai. Kisi line par click karo, seedha wahi khulega.</p></div>
+      <button class="btn b-ghost" onclick="loadQueues()">⟳ Taaza karo</button>
+    </div>
+    <div class="qgrid" id="home-queues"><div class="loading">Loading...</div></div>
+    <div class="stats" id="stats-grid"><div class="loading">Loading dashboard...</div></div>
+    <div id="net-earnings-card" style="margin-bottom:20px"><div class="loading">Loading P&amp;L...</div></div>
+    <div id="cloudinary-usage-card" style="margin-bottom:20px"><div class="loading">Loading Cloudinary usage...</div></div>
   </div>
 
   <!-- TRANSACTIONS -->
-  <div id="transactions" class="section active">
+  <div id="transactions" class="section">
     <div class="card" style="margin-bottom:16px">
       <div class="card-title">📊 Revenue — Last 7 Days <button class="refresh-btn" onclick="loadRevenueChart()">⟳ Reload</button></div>
       <div id="rev-chart-wrap" style="min-height:100px"><div class="loading">Loading chart...</div></div>
@@ -1241,7 +1332,8 @@ input,select,textarea{outline:none}
     </div>
   </div>
 
-</div>
+</div><!-- /main -->
+</div><!-- /shell -->
 
 <script>
 const API = 'https://rideapp-backend-production-5e1c.up.railway.app';
@@ -1302,13 +1394,14 @@ function rupee(n){return '₹'+parseFloat(n||0).toFixed(0)}
 function trunc(s,n=25){return s&&s.length>n?s.slice(0,n)+'…':s||'-'}
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-var _activeSection = 'transactions';
+var _activeSection = 'home';
 function showSection(id,btn){
   _activeSection = id;
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav').forEach(t=>t.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  btn.classList.add('active');
+  const nb=btn||document.querySelector('.nav[data-sec="'+id+'"]'); if(nb) nb.classList.add('active');
+  if(id==='home') loadQueues();
   if(id==='customers') loadCustomers();
   if(id==='drivers') loadDrivers();
   if(id==='rides') loadRides();
@@ -1884,10 +1977,10 @@ function openUserModal(phone,name,isBlocked,isSuspended,isRestricted){
       <div id="usr-suspend-status" style="font-size:11px;margin-top:4px"></div>
     </div>
     <div>
-      <div style="font-size:12px;color:#888;margin-bottom:6px;font-weight:600">🚫 Block User</div>
-      <input id="usr-block-reason" placeholder="Block reason" class="input-sm" style="margin-bottom:6px">
+      <div style="font-size:12px;color:#888;margin-bottom:6px;font-weight:600">🚫 Block User ${isBlocked?'<span class="pill p-bad">Abhi blocked hai</span>':''}</div>
+      ${isBlocked?'':`<div class="chips">${BLOCK_REASONS.map(r=>`<button type="button" class="chipq" onclick="document.getElementById('usr-block-reason').value=this.textContent">${esc(r)}</button>`).join('')}</div><input id="usr-block-reason" placeholder="Block reason" class="input-sm" style="margin-bottom:6px">`}
       <div style="display:flex;gap:6px">
-        <button class="action-btn btn-red" style="flex:1;padding:8px" onclick="blockUser('${phone}')">🚫 Block</button>
+        ${isBlocked?'':`<button class="action-btn btn-red" style="flex:1;padding:8px" onclick="blockUser('${phone}')">🚫 Block</button>`}
         ${isBlocked?`<button class="action-btn btn-green" style="flex:1;padding:8px" onclick="unblockUser('${phone}')">✅ Unblock</button>`:''}
       </div>
       <div id="usr-block-status" style="font-size:11px;margin-top:4px"></div>
@@ -1954,7 +2047,7 @@ async function loadDrivers(){
       <td><b>${esc(dr.name)||'-'}</b></td>
       <td>${esc(dr.phone)}</td>
       <td>${dr.vehicle_type} · ${esc(dr.vehicle_no)||'-'}</td>
-      <td><span class="chip ${dr.is_online?'online':'offline'}">${dr.is_online?'🟢 Online':'⚫ Offline'}</span></td>
+      <td><span class="chip ${dr.is_online?'online':'offline'}">${dr.is_online?'🟢 Online':'⚫ Offline'}</span>${dr.is_blocked?' <span class="pill p-bad">🚫 Blocked</span>':dr.is_suspended?' <span class="pill p-warn">⏸ Suspended</span>':''}</td>
       <td class="amount-green">${rupee(dr.balance)}</td>
       <td class="amount-green">${rupee(dr.total_earned)}</td>
       <td>${dr.rating?parseFloat(dr.rating).toFixed(1)+'⭐':'-'}</td>
@@ -2002,10 +2095,10 @@ function openDriverMgmtModal(phone,name,isSuspended,isBlocked){
       <div id="dmgmt-suspend-status" style="font-size:11px;margin-top:4px"></div>
     </div>
     <div>
-      <div style="font-size:12px;color:#888;margin-bottom:6px;font-weight:600">🚫 Block Driver</div>
-      <input id="dmgmt-block-reason" placeholder="Block reason" class="input-sm" style="margin-bottom:6px">
+      <div style="font-size:12px;color:#888;margin-bottom:6px;font-weight:600">🚫 Block Driver ${isBlocked?'<span class="pill p-bad">Abhi blocked hai</span>':''}</div>
+      ${isBlocked?'':`<div class="chips">${BLOCK_REASONS.map(r=>`<button type="button" class="chipq" onclick="document.getElementById('dmgmt-block-reason').value=this.textContent">${esc(r)}</button>`).join('')}</div><input id="dmgmt-block-reason" placeholder="Block reason" class="input-sm" style="margin-bottom:6px">`}
       <div style="display:flex;gap:6px">
-        <button class="action-btn btn-red" style="flex:1;padding:8px" onclick="blockDriver('${phone}')">🚫 Block</button>
+        ${isBlocked?'':`<button class="action-btn btn-red" style="flex:1;padding:8px" onclick="blockDriver('${phone}')">🚫 Block</button>`}
         ${isBlocked?`<button class="action-btn btn-green" style="flex:1;padding:8px" onclick="unblockDriver('${phone}')">✅ Unblock</button>`:''}
       </div>
       <div id="dmgmt-block-status" style="font-size:11px;margin-top:4px"></div>
@@ -2041,7 +2134,7 @@ async function blockDriver(phone){
   const d=await aJson('/api/admin/users/block',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,reason})});
   document.getElementById('dmgmt-block-status').textContent=d.success?'✅ Block ho gaya!':'❌ '+d.error;
   document.getElementById('dmgmt-block-status').style.color=d.success?'#2e7d32':'#c62828';
-  if(d.success) setTimeout(()=>{closeDrvModal();loadDrivers();},800);
+  if(d.success) setTimeout(()=>{closeDrvModal();_drvCache=null;loadDrivers();},800);
 }
 async function unblockDriver(phone){
   const d=await aJson('/api/admin/users/unblock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone})});
@@ -2051,15 +2144,10 @@ async function unblockDriver(phone){
 }
 
 // ── Driver Verification ─────────────────────────────────
-var _allDrivers=[], _verifyFilter='all';
+var _allDrivers=[], _verifyFilter='pending';
 
 function setVerifyFilter(f,btn){
   _verifyFilter=f;
-  document.querySelectorAll('[id^="vf-"]').forEach(b=>{
-    b.style.background='#fff';
-    b.style.color=b.getAttribute('data-col')||'#333';
-  });
-  btn.style.background='#1a1a2e'; btn.style.color='#fff';
   renderVerifications();
 }
 
@@ -2093,9 +2181,10 @@ function vVehicleLabel(dr){
 }
 
 function renderVerifications(){
+  vPaintFilters();
   var list=_verifyFilter==='all'?_allDrivers:_allDrivers.filter(function(d){return d.verification_status===_verifyFilter;});
   if(!list.length){
-    document.getElementById('verify-list').innerHTML='<div class="loading">No drivers for filter: '+_verifyFilter+'</div>';
+    document.getElementById('verify-list').innerHTML='<div class="q-empty">'+(_verifyFilter==='pending'?'Koi driver intezaar me nahi 🎉':'Is filter me koi driver nahi')+'</div>';
     return;
   }
   var html='';
@@ -2113,7 +2202,9 @@ function renderVerifications(){
     if(dr.vehicle_no) html+='<span style="background:#1a1a2e;color:#fff;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:700;letter-spacing:1px">'+esc(dr.vehicle_no)+'</span>';
     html+='</div>';
     html+='</div>';
-    html+='<span class="v-status-chip" style="padding:6px 16px;border-radius:20px;font-weight:800;font-size:12px;background:'+(STATUS_BG[st]||'#eee')+';color:'+(STATUS_COLORS[st]||'#333')+';white-space:nowrap;transition:all 0.3s">'+(st.toUpperCase())+'</span>';
+    var _dc=docCount(dr);
+    html+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill '+(_dc===5?'p-ok':'p-bad')+'">'+(_dc===5?'Sab documents hain':(5-_dc)+' cheez missing')+'</span>';
+    html+='<span class="v-status-chip" style="padding:6px 16px;border-radius:20px;font-weight:800;font-size:12px;background:'+(STATUS_BG[st]||'#eee')+';color:'+(STATUS_COLORS[st]||'#333')+';white-space:nowrap;transition:all 0.3s">'+(st.toUpperCase())+'</span></div>';
     html+='</div>';
     html+='<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px;padding:12px;background:#fff;border-radius:12px">';
     html+=vDocBox(dr.face_photo,'SELFIE','');
@@ -2130,6 +2221,7 @@ function renderVerifications(){
     html+='</div>';
     html+='<div class="v-actions" style="border-top:1px solid #e5e7eb;padding-top:14px">';
     html+='<div style="font-size:11px;color:#888;margin-bottom:6px;font-weight:600">MESSAGE TO DRIVER:</div>';
+    html+='<div class="chips">'+['DL photo saaf nahi hai','RC photo daalo','Selfie saaf nahi','Gaadi no. match nahi','Aadhaar photo dhundhli','Sab sahi — welcome to Sppero!'].map(function(t){return '<button type="button" class="chipq" data-for="vmsg-'+dr.id+'" data-t="'+t+'" onclick="vChip(this)">'+t+'</button>';}).join('')+'</div>';
     html+='<textarea id="vmsg-'+dr.id+'" rows="2" placeholder="eg. Aapka DL missing hai / Approved ho gaye!" style="width:100%;padding:10px;border:1px solid #e0e0e0;border-radius:10px;font-size:13px;resize:vertical;margin-bottom:10px;font-family:inherit;box-sizing:border-box">'+esc(dr.admin_message||'')+'</textarea>';
     html+='<div style="display:flex;gap:8px;flex-wrap:wrap">';
     html+='<button data-vid="'+dr.id+'" data-vaction="approved" style="flex:1;min-width:90px;padding:10px 14px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:13px">✅ Approve</button>';
@@ -2142,6 +2234,11 @@ function renderVerifications(){
     html+='</div>';
   }
   document.getElementById('verify-list').innerHTML=html;
+  if(_verifyFocus){
+    var fc=document.querySelector('[data-card-id="'+_verifyFocus+'"]');
+    if(fc){ fc.classList.add('v-focus'); fc.scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(function(){fc.classList.remove('v-focus');},2500); }
+    _verifyFocus=null;
+  }
   document.querySelectorAll('[data-vid][data-vaction]').forEach(function(btn){
     btn.addEventListener('click',function(){
       var id=this.getAttribute('data-vid');
@@ -2198,6 +2295,7 @@ function vUpdateCardInPlace(id,status,adminMsg){
     var counts={pending:0,resubmit:0,rejected:0,approved:0,suspended:0};
     _allDrivers.forEach(function(dr){if(counts[dr.verification_status]!==undefined)counts[dr.verification_status]++;});
     var vc=document.getElementById('verify-counts');
+    setCnt('cnt-verify',counts.pending);
     if(vc)vc.textContent='Total: '+_allDrivers.length+' · ⏳'+counts.pending+' pending · 📋'+counts.resubmit+' resubmit · ✅'+counts.approved+' · ❌'+counts.rejected;
   }
   var banner=document.getElementById('verify-action-banner');
@@ -3733,6 +3831,7 @@ async function loadReferralDetail() {
 
 async function loadAll(){
   document.getElementById('last-refresh').textContent=new Date().toLocaleTimeString('en-IN');
+  loadQueues();
   await loadDashboard();
   loadNetEarnings();
   loadCloudinaryUsage();
@@ -3743,7 +3842,7 @@ async function loadAll(){
 function refreshActive(){
   loadAll();
   const loaders = {
-    transactions:loadTransactions, rides:loadRides, customers:loadCustomers,
+    home:loadQueues, transactions:loadTransactions, rides:loadRides, customers:loadCustomers,
     drivers:loadDrivers, verify:loadVerifications, topups:loadTopups,
     marketing:()=>{loadCampaigns();loadPromos();loadReferrals();},
     settings:()=>{loadFares();loadStdFares();loadCancelSettings();loadCommRates();loadIntercityFares();loadParcelFares();loadParcelBatches();loadRideDisputes();},
@@ -4737,6 +4836,222 @@ async function savePartnerSettings(){
   }catch(e){ alert('❌ '+e.message); }
 }
 
+
+// ── Home queues, sidebar counts, person search (8 Dec 2026) ─────────────
+function toast(msg,bad){
+  var t=document.getElementById('toast'); if(!t) return;
+  t.textContent=msg; t.style.background=bad?'#991B1B':'#1B1530'; t.style.display='block';
+  clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display='none';},3200);
+}
+function goSection(id){
+  var b=document.querySelector('.nav[data-sec="'+id+'"]');
+  showSection(id,b);
+  window.scrollTo(0,0);
+}
+function setCnt(id,n){ var el=document.getElementById(id); if(el) el.textContent=n>0?(n>99?'99+':String(n)):''; }
+function ago(d){
+  if(!d) return '';
+  var m=Math.round((Date.now()-new Date(d).getTime())/60000);
+  if(m<1) return 'abhi'; if(m<60) return m+' min pehle';
+  var h=Math.round(m/60); if(h<24) return h+' ghante pehle';
+  return Math.round(h/24)+' din pehle';
+}
+var DOC_KEYS=['face_photo','dl_photo','vehicle_photo','aadhaar_photo','dl_number'];
+function docCount(dr){ return DOC_KEYS.filter(function(k){return !!dr[k];}).length; }
+var CMP_OPEN=['open','under_review','awaiting_response','evidence_requested','escalated','appealed'];
+var PRI_RANK={urgent:0,high:1,normal:2,low:3};
+
+function qBox(o){
+  var rows=o.rows.length?o.rows.join(''):'<div class="q-empty">'+o.empty+'</div>';
+  return '<div class="q'+(o.alert?' alert':'')+'">'
+    +'<div class="q-h"><div class="qi" style="background:'+o.bg+'">'+o.icon+'</div>'
+    +'<div><b>'+o.title+'</b><small>'+o.sub+'</small></div>'
+    +'<div class="qn" style="color:'+(o.n>0?o.color:'#C9C3D6')+'">'+o.n+'</div></div>'
+    +rows
+    +'<div class="q-foot"><button onclick="goSection(\''+o.sec+'\')">'+o.more+' →</button></div></div>';
+}
+function qRow(onclick,t1,t2,right){
+  return '<div class="q-row" onclick="'+onclick+'"><div class="t"><div class="t1">'+t1+'</div><div class="t2">'+t2+'</div></div>'+(right||'')+'</div>';
+}
+
+var _qBusy=false;
+async function loadQueues(){
+  if(_qBusy) return; _qBusy=true;
+  try{
+    var res=await Promise.all([
+      aJson('/api/admin/driver-verifications').catch(function(){return null;}),
+      aJson('/api/admin/complaints?limit=60').catch(function(){return null;}),
+      aJson('/api/admin/support/tickets?status=open&limit=6').catch(function(){return null;}),
+      aJson('/api/admin/support/stats').catch(function(){return null;}),
+      aJson('/api/admin/sos-alerts?resolved=false&limit=5').catch(function(){return null;}),
+      aJson('/api/admin/driver-payouts?status=all').catch(function(){return null;})
+    ]);
+    var ver=res[0],cmp=res[1],tk=res[2],sst=res[3],sos=res[4],pay=res[5];
+    var html='';
+
+    // SOS first, and only when something is open
+    var sosN=sos&&sos.stats?parseInt(sos.stats.unresolved||0):0;
+    setCnt('cnt-sos',sosN);
+    if(sosN>0){
+      html+=qBox({alert:true,icon:'🆘',bg:'#FEE2E2',color:'#DC2626',title:'SOS — abhi dekho',sub:'Khula emergency alert',n:sosN,sec:'sos',more:'Sab SOS',empty:'',
+        rows:(sos.alerts||[]).filter(function(a){return !a.resolved;}).slice(0,4).map(function(a){
+          return qRow("goSection('sos')",esc(a.user_name||'User')+' · '+esc(a.user_phone||''),esc(a.pickup||'Location')+' · '+ago(a.created_at),'<span class="pill p-bad">OPEN</span>');
+        })});
+    }
+
+    // Driver verification: pending, most complete first
+    var pend=ver?(ver.drivers||[]).filter(function(d){return (d.verification_status||'pending')==='pending';}):[];
+    pend.sort(function(a,b){return docCount(b)-docCount(a);});
+    setCnt('cnt-verify',pend.length);
+    html+=qBox({icon:'✅',bg:'#DCFCE7',color:'#16A34A',title:'Driver verification',sub:'Documents check karke approve karo',n:pend.length,sec:'verify',more:'Sab verification',empty:'Koi driver intezaar me nahi 🎉',
+      rows:pend.slice(0,5).map(function(d){
+        var c=docCount(d);
+        return qRow('gotoVerify(\''+d.id+'\')',esc(d.name||'Naam nahi')+' · '+esc(d.phone||''),esc((d.vehicle_type||'-')+(d.vehicle_no?' · '+d.vehicle_no:'')),
+          '<span class="pill '+(c===5?'p-ok':c>=3?'p-warn':'p-bad')+'">'+c+'/5 docs</span>');
+      })});
+
+    // Complaints needing action, urgent first
+    var open=cmp?(cmp.complaints||[]).filter(function(c){return CMP_OPEN.indexOf(c.status)>=0;}):[];
+    open.sort(function(a,b){return (PRI_RANK[a.priority]??2)-(PRI_RANK[b.priority]??2)||new Date(a.created_at)-new Date(b.created_at);});
+    setCnt('cnt-cmp',open.length);
+    html+=qBox({icon:'⚠️',bg:'#FEF3C7',color:'#D97706',title:'Complaints',sub:'Faisla baaki — urgent pehle',n:open.length,sec:'complaints',more:'Sab complaints',empty:'Koi khuli complaint nahi',
+      rows:open.slice(0,5).map(function(c){
+        var pc=c.priority==='urgent'?'p-bad':c.priority==='high'?'p-warn':'p-mut';
+        return qRow("openCmpDetail('"+c.id+"')",esc(c.title||(c.complaint_type||'').replace(/_/g,' ')),
+          esc(c.filed_by_name||'-')+' ('+esc(c.filer_role||'')+')'+(c.filed_against_name?' → '+esc(c.filed_against_name):'')+' · '+ago(c.created_at),
+          '<span class="pill '+pc+'">'+esc((c.priority||'normal').toUpperCase())+'</span>');
+      })});
+
+    // Support tickets
+    var supN=sst?parseInt(sst.open||0)+parseInt(sst.in_progress||0):0;
+    setCnt('cnt-sup',supN);
+    html+=qBox({icon:'🎫',bg:'#E0E7FF',color:'#4F46E5',title:'Support tickets',sub:(sst&&sst.sla_breached>0?'⚡ '+sst.sla_breached+' ka samay nikal gaya':'Khule aur chal rahe'),n:supN,sec:'support',more:'Sab tickets',empty:'Koi khula ticket nahi',
+      rows:((tk&&tk.tickets)||[]).slice(0,5).map(function(t){
+        return qRow('openTicketFromHome('+t.id+')',esc(t.ticket_no||'#'+t.id)+' · '+(t.role==='driver'?'🚗':'👤')+' '+esc(t.user_phone||''),
+          esc((t.category||'').replace(/_/g,' '))+' · '+ago(t.created_at),supSlaBadge(t.sla_deadline,t.status,false));
+      })});
+
+    // Payouts
+    var pp=pay?(pay.payouts||[]).filter(function(p){return p.status==='pending'||p.status==='failed';}):[];
+    setCnt('cnt-pay',pp.length);
+    html+=qBox({icon:'💰',bg:'#F3E8FF',color:'#7C3AED',title:'Driver payouts',sub:'Paise bhejne baaki',n:pp.length,sec:'payouts',more:'Payouts kholo',empty:'Koi payout baaki nahi',
+      rows:pp.slice(0,5).map(function(p){
+        return qRow("goSection('payouts')",rupee(p.amount)+' · '+esc(p.driver_name||p.driver_phone||''),esc(p.method||'')+' · '+ago(p.requested_at||p.created_at),
+          '<span class="pill '+(p.status==='failed'?'p-bad':'p-warn')+'">'+esc(p.status)+'</span>');
+      })});
+
+    document.getElementById('home-queues').innerHTML=html;
+  }finally{ _qBusy=false; }
+}
+function openTicketFromHome(id){ goSection('support'); setTimeout(function(){ openSupTicket(id); },300); }
+
+// Verification: jump to one driver's card
+var _verifyFocus=null;
+function gotoVerify(id){ _verifyFocus=String(id); _verifyFilter='pending'; goSection('verify'); }
+function vChip(el){
+  var ta=document.getElementById(el.getAttribute('data-for')); if(!ta) return;
+  var t=el.getAttribute('data-t');
+  ta.value=ta.value.trim()?ta.value.trim()+' '+t:t; ta.focus();
+}
+function vPaintFilters(){
+  var counts={all:_allDrivers.length,pending:0,resubmit:0,approved:0,rejected:0,suspended:0};
+  _allDrivers.forEach(function(d){ var s=d.verification_status||'pending'; if(counts[s]!==undefined) counts[s]++; });
+  setCnt('cnt-verify',counts.pending);
+  document.querySelectorAll('[id^="vf-"]').forEach(function(b){
+    var k=b.id.slice(3);
+    if(!b.getAttribute('data-lbl')) b.setAttribute('data-lbl',b.textContent.trim());
+    b.textContent=b.getAttribute('data-lbl')+' · '+(counts[k]||0);
+    var on=k===_verifyFilter;
+    b.style.background=on?'#2E1461':'#fff'; b.style.color=on?'#fff':(b.getAttribute('data-col')||'#333');
+  });
+}
+
+// Person search: customers + drivers together
+var _drvCache=null, _personRows=[];
+function closePersonModal(){ document.getElementById('person-modal').classList.remove('open'); }
+function personStatus(p){
+  if(p.is_blocked) return '<span class="pill p-bad">🚫 Blocked</span>';
+  if(p.is_suspended) return '<span class="pill p-warn">⏸ Suspended</span>';
+  if(p.booking_restricted) return '<span class="pill p-warn">🔒 Booking band</span>';
+  return '<span class="pill p-ok">Active</span>';
+}
+var BLOCK_REASONS=['Fake / galat booking','Driver/customer se badtameezi','Payment nahi kiya','Fraud ka shak','Bar-bar cancel','Galat documents'];
+async function personSearch(q){
+  q=String(q||'').trim();
+  var m=document.getElementById('person-modal'); m.classList.add('open');
+  var qi=document.getElementById('person-q'); qi.value=q; setTimeout(function(){qi.focus();},50);
+  var box=document.getElementById('person-results');
+  if(q.length<2){ box.innerHTML='<div class="q-empty">Kam se kam 2 akshar likho</div>'; return; }
+  box.innerHTML='<div class="loading">Dhoondh rahe hain...</div>';
+  try{
+    var r=await Promise.all([
+      aJson('/api/admin/users?limit=10&offset=0&search='+encodeURIComponent(q)).catch(function(){return {users:[]};}),
+      _drvCache?Promise.resolve({drivers:_drvCache}):aJson('/api/admin/drivers').catch(function(){return {drivers:[]};})
+    ]);
+    _drvCache=r[1].drivers||[];
+    var ql=q.toLowerCase();
+    var drv=_drvCache.filter(function(d){ return [d.name,d.phone,d.vehicle_no].some(function(v){ return v&&String(v).toLowerCase().indexOf(ql)>=0; }); }).slice(0,10);
+    _personRows=drv.map(function(d){ return Object.assign({role:'driver'},d); })
+      .concat((r[0].users||[]).map(function(u){ return Object.assign({role:'customer'},u); }));
+    renderPersons();
+  }catch(e){ box.innerHTML='<div class="loading">❌ '+esc(e.message)+'</div>'; }
+}
+function renderPersons(){
+  var box=document.getElementById('person-results');
+  if(!_personRows.length){ box.innerHTML='<div class="q-empty">Koi nahi mila</div>'; return; }
+  box.innerHTML=_personRows.map(function(p,i){
+    var sub=p.role==='driver'
+      ?'🚗 Driver · '+esc(p.vehicle_type||'')+(p.vehicle_no?' · '+esc(p.vehicle_no):'')+(p.verification_status?' · '+esc(p.verification_status):'')
+      :'👤 Customer · '+(p.total_rides||0)+' rides';
+    var main=p.is_blocked
+      ?'<button class="btn b-ok" onclick="quickUnblock('+i+',this)">✅ Unblock</button>'
+      :'<button class="btn b-bad" onclick="togglePForm('+i+')">🚫 Block</button>';
+    var view=p.role==='driver'?'viewDriverProfile(\''+p.id+'\')':'viewCustomerProfile(\''+p.id+'\')';
+    var manage=p.role==='driver'
+      ?'openDriverMgmtModal(\''+esc(p.phone)+'\',_personRows['+i+'].name||\'\','+!!p.is_suspended+','+!!p.is_blocked+')'
+      :'openUserModal(\''+esc(p.phone)+'\',_personRows['+i+'].name||\'\','+!!p.is_blocked+','+!!p.is_suspended+','+!!p.booking_restricted+')';
+    return '<div class="pr"><div class="pr-top">'
+      +'<div class="av">'+esc((p.name||'?').trim().charAt(0).toUpperCase()||'?')+'</div>'
+      +'<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:14px">'+esc(p.name||'Naam nahi')+' '+personStatus(p)+'</div>'
+      +'<div style="font-size:12px;color:#6B6480;margin-top:2px">'+esc(p.phone||'')+' · '+sub+'</div>'
+      +(p.is_blocked&&p.block_reason?'<div style="font-size:11.5px;color:#991B1B;margin-top:2px">Wajah: '+esc(p.block_reason)+'</div>':'')
+      +'</div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'+main
+      +'<button class="btn b-ghost" onclick="'+view+'">View</button>'
+      +'<button class="btn b-ghost" onclick="'+manage+'">More</button></div></div>'
+      +'<div class="pr-form" id="pform-'+i+'">'
+      +'<div style="font-size:12px;font-weight:700;color:#6B6480">Block ki wajah (user ko dikhegi):</div>'
+      +'<div class="chips">'+BLOCK_REASONS.map(function(r){return '<button class="chipq" data-for="preason-'+i+'" data-t="'+esc(r)+'" onclick="document.getElementById(this.dataset.for).value=this.dataset.t">'+esc(r)+'</button>';}).join('')+'</div>'
+      +'<div style="display:flex;gap:8px"><input id="preason-'+i+'" class="input-sm" placeholder="Wajah likho">'
+      +'<button class="btn b-bad" style="white-space:nowrap" onclick="quickBlock('+i+',this)">Block karo</button></div></div>'
+      +'</div>';
+  }).join('');
+}
+function togglePForm(i){ var f=document.getElementById('pform-'+i); if(f) f.classList.toggle('open'); }
+async function quickBlock(i,btn){
+  var p=_personRows[i]; if(!p) return;
+  var reason=(document.getElementById('preason-'+i).value||'').trim();
+  if(!reason){ toast('Wajah likho ya chuno',true); return; }
+  btn.disabled=true;
+  try{
+    var d=await aJson('/api/admin/users/block',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:p.phone,reason:reason})});
+    if(!d.success) throw new Error(d.error||'Nahi hua');
+    p.is_blocked=true; p.block_reason=reason; _drvCache=null;
+    toast('🚫 '+(p.name||p.phone)+' block ho gaya'); renderPersons();
+  }catch(e){ btn.disabled=false; toast('❌ '+e.message,true); }
+}
+async function quickUnblock(i,btn){
+  var p=_personRows[i]; if(!p) return;
+  if(!confirm((p.name||p.phone)+' ko unblock karein?')) return;
+  btn.disabled=true;
+  try{
+    var d=await aJson('/api/admin/users/unblock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:p.phone})});
+    if(!d.success) throw new Error(d.error||'Nahi hua');
+    p.is_blocked=false; p.block_reason=null; _drvCache=null;
+    toast('✅ '+(p.name||p.phone)+' unblock ho gaya'); renderPersons();
+  }catch(e){ btn.disabled=false; toast('❌ '+e.message,true); }
+}
+setInterval(function(){ if(ADMIN_KEY && !document.hidden) loadQueues(); },60000);
 </script>
 </body>
 </html>

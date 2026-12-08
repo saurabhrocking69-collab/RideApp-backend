@@ -154,6 +154,19 @@ router.post('/toggle-online', userAuth, ownPhone(), async (req, res) => {
       await db.query(`UPDATE drivers SET is_online = false WHERE id = (SELECT id FROM users WHERE phone = $1)`, [phone]);
       return res.json({ success: true });
     }
+    /* Blocked / suspended drivers cannot come online. Until 8 Dec 2026 a block
+       was only enforced by the app reading /auth/check-status, so the server
+       would still dispatch rides to a blocked driver who was online. */
+    if (is_online === true || is_online === 'true') {
+      const u = await db.query(`SELECT is_blocked, block_reason, is_suspended, suspended_until, suspend_reason FROM users WHERE phone = $1`, [phone]);
+      const x = u.rows[0];
+      const suspendedNow = x && x.is_suspended && (!x.suspended_until || new Date(x.suspended_until) > new Date());
+      if (x && (x.is_blocked || suspendedNow)) {
+        await db.query(`UPDATE drivers SET is_online = false WHERE id = (SELECT id FROM users WHERE phone = $1)`, [phone]);
+        return res.status(403).json({ success: false, blocked: !!x.is_blocked, suspended: !!suspendedNow,
+          error: x.is_blocked ? ('Account blocked: ' + (x.block_reason || 'contact support')) : ('Account suspended: ' + (x.suspend_reason || 'contact support')) });
+      }
+    }
     await db.query(`UPDATE drivers SET is_online = $1 WHERE id = (SELECT id FROM users WHERE phone = $2)`, [is_online, phone]);
     res.json({ success: true });
   } catch (err) { console.error('[drivers]', err.message); res.status(500).json({ error: 'Something went wrong — please try again' }); }

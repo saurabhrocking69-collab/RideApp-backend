@@ -244,6 +244,15 @@ router.post('/book', gUser, gOwn('passenger_phone'), async (req, res) => {
   try {
     const passenger = await db.query('SELECT * FROM users WHERE phone = $1', [passenger_phone]);
     if (passenger.rows.length === 0) { console.log(`[rides] ❌ book blocked: phone=${passenger_phone} reason=passenger_not_found`); return res.status(404).json({ error: 'Passenger not found' }); }
+    {
+      // Server-side block/suspend (the app also checks, but must not be the only gate)
+      const pu = passenger.rows[0];
+      const suspendedNow = pu.is_suspended && (!pu.suspended_until || new Date(pu.suspended_until) > new Date());
+      if (pu.is_blocked || suspendedNow) {
+        console.log(`[rides] ❌ book blocked: phone=${passenger_phone} reason=${pu.is_blocked ? 'blocked' : 'suspended'}`);
+        return res.status(403).json({ error: pu.is_blocked ? 'Your account is blocked. Please contact support.' : 'Your account is suspended right now. Please contact support.', restricted: true });
+      }
+    }
     if (passenger.rows[0].booking_restricted) {
       console.log(`[rides] ❌ book blocked: phone=${passenger_phone} reason=booking_restricted`);
       return res.status(403).json({ error: '🚫 Your account is temporarily on hold due to a pending payment from a previous ride. Please contact support: help@sppero.com', restricted: true });

@@ -153,6 +153,7 @@ router.get('/drivers', async (req, res) => {
   try {
     const result = await db.query(
       `SELECT u.id, u.name, u.phone, d.vehicle_type, d.vehicle_no, d.is_online, d.rating,
+              u.is_blocked, u.block_reason, u.is_suspended, u.suspended_until, d.verification_status,
               COALESCE(w.balance, 0) AS balance, COALESCE(w.total_earned, 0) AS total_earned
        FROM drivers d JOIN users u ON d.id = u.id LEFT JOIN driver_wallet w ON d.id = w.driver_id ORDER BY u.name`
     );
@@ -531,7 +532,11 @@ router.post('/users/suspend', async (req, res) => {
   const { phone, hours, reason } = req.body;
   try {
     const suspendedUntil = hours ? new Date(Date.now() + hours * 60 * 60 * 1000) : null;
-    await db.query(`UPDATE users SET is_suspended = true, suspended_until = $1, suspend_reason = $2 WHERE phone = $3`, [suspendedUntil, reason || 'Admin action', phone]);
+    const r = await db.query(`UPDATE users SET is_suspended = true, suspended_until = $1, suspend_reason = $2 WHERE phone = $3`, [suspendedUntil, reason || 'Admin action', phone]);
+    if (!r.rowCount) return res.status(404).json({ error: 'Is phone ka koi account nahi' });
+    // An online driver would keep getting ride offers until the app next
+    // checks its status - take them out of dispatch now.
+    await db.query(`UPDATE drivers SET is_online = false WHERE id = (SELECT id FROM users WHERE phone = $1)`, [phone]);
     res.json({ success: true, message: hours ? `Suspended for ${hours} hours` : 'Suspended' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -549,7 +554,9 @@ router.post('/users/unsuspend', async (req, res) => {
 router.post('/users/block', async (req, res) => {
   const { phone, reason } = req.body;
   try {
-    await db.query(`UPDATE users SET is_blocked = true, block_reason = $1 WHERE phone = $2`, [reason || 'Admin action', phone]);
+    const r = await db.query(`UPDATE users SET is_blocked = true, block_reason = $1 WHERE phone = $2`, [reason || 'Admin action', phone]);
+    if (!r.rowCount) return res.status(404).json({ error: 'Is phone ka koi account nahi' });
+    await db.query(`UPDATE drivers SET is_online = false WHERE id = (SELECT id FROM users WHERE phone = $1)`, [phone]);
     res.json({ success: true, message: 'Blocked' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
